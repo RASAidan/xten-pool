@@ -145,6 +145,15 @@ tr.new{animation:rowin 1.6s var(--ease)}
 .tip{position:absolute;z-index:5;min-width:240px;background:#0e0e10;border:1px solid var(--line2);border-radius:10px;padding:10px 12px;font-size:12px;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 .tip div{display:flex;justify-content:space-between;gap:14px}.tip div:first-child{color:var(--muted);margin-bottom:4px}.tip b{font-weight:500}
 #hBox .head{gap:10px}
+.ain{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 10px}
+.ain label{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.ain .lbl{grid-column:1/3}.ain input{font:500 20px var(--mono);background:none;border:0;color:var(--fg);outline:none;width:100%;min-width:0}
+.ain .dim{grid-column:1/3;font-size:11px}
+#aPrev td{font-size:12px}#aPrev td:first-child{color:var(--muted)}
+button.primary{width:100%;margin-top:10px;padding:10px;background:var(--accent);color:#0a0a0b;border-color:var(--accent);font-weight:600}
+button.primary:disabled{opacity:.4;cursor:not-allowed}
+.note.up{color:var(--ok)}.note.down{color:var(--bad)}
+@media (max-width:620px){.ain{grid-template-columns:1fr}}
 footer{font-size:12px;color:var(--dim);display:flex;flex-direction:column;gap:4px;padding-top:8px}
 code{font-family:var(--mono);font-size:11px;word-break:break-all;color:var(--muted)}
 
@@ -279,6 +288,22 @@ code{font-family:var(--mono);font-size:11px;word-break:break-all;color:var(--mut
       <p class="note" id="foldNote">Fees are added into the bands each time the pool re-centres.</p>
     </section>
   </div>
+
+  <!-- add liquidity -->
+  <section class="card" id="addCard">
+    <div class="head"><h2>Add liquidity</h2><span class="muted" id="aConn" style="font-size:12px">Owner only</span></div>
+    <button type="button" id="aConnect">Connect wallet</button>
+    <div id="aForm" hidden>
+      <div class="ain">
+        <label><span class="lbl">XTEN</span><input id="aX" type="number" min="0" step="any" inputmode="decimal" placeholder="0"><span class="dim num" id="aBalX"></span><button type="button" id="aMaxX">Max</button></label>
+        <label><span class="lbl">USDC</span><input id="aU" type="number" min="0" step="any" inputmode="decimal" placeholder="0"><span class="dim num" id="aBalU"></span><button type="button" id="aMaxU">Max</button></label>
+      </div>
+      <div class="tw"><table><tbody id="aPrev"></tbody></table></div>
+      <button type="button" id="aGo" class="primary" disabled>Add to pool</button>
+    </div>
+    <p class="note" id="aMsg"></p>
+    <p class="note">Either box can be 0: nothing is swapped. What fits 50/50 goes in the main band, the rest waits in the one-coin leftover band. Steps: approve each coin for the exact amount, a safety check, then the deposit. Each one needs your Confirm in the wallet. The contract refuses if the price moved more than about 0.6% or is far from the big pool. Your address is never shown on this page.</p>
+  </section>
 
   <!-- compounding -->
   <section class="card">
@@ -622,6 +647,75 @@ function drawLiq(b){
   const ax=$("liqAx");ax.replaceChildren();for(const v of [lo+pd,(lo+hi)/2,hi-pd]){const s=document.createElement("span");s.textContent=px(v);ax.appendChild(s)}
 }
 
+// ---------- add liquidity (owner only; sends nothing until you press a button and confirm in your wallet) ----------
+const ARC_CHAIN="0x13b2",SPACING=60,HALF=1800,WIN=60;
+let W={acct:null,owner:false,bx:0,bu:0};
+const eth=()=>window.ethereum;
+const u256=n=>BigInt(n).toString(16).padStart(64,"0");
+const i24w=t=>(t<0?(1n<<256n)+BigInt(t):BigInt(t)).toString(16).padStart(64,"0");
+const units=v=>BigInt(Math.floor(v*1e6+1e-7));
+function addMsg(t,cls){const e=$("aMsg");e.textContent=t;e.className="note "+(cls||"")}
+async function wcall(m,p){return eth().request({method:m,params:p})}
+async function connectW(){
+  if(!eth()){addMsg("No wallet found in this browser. Open the page in the browser where Rabby is installed.","down");return}
+  try{
+    const [a]=await wcall("eth_requestAccounts",[]);
+    if(await wcall("eth_chainId",[])!==ARC_CHAIN){try{await wcall("wallet_switchEthereumChain",[{chainId:ARC_CHAIN}])}catch(e){addMsg("Please switch your wallet to the Arc network, then press Connect again.","down");return}}
+    const own=await call(CFG.hook,"0x8da5cb5b");
+    W.acct=a;W.owner=("0x"+own.slice(-40)).toLowerCase()===a.toLowerCase();
+    if(!W.owner){$("aForm").hidden=true;addMsg("This wallet is not the pool owner, so it can't add here. Only the owner wallet can.","down");setTxt("aConn","Connected (not the owner)");return}
+    setTxt("aConn","Owner wallet connected");$("aConnect").hidden=true;$("aForm").hidden=false;addMsg("");await refreshW();
+  }catch(e){addMsg("Wallet said: "+(e.message||e),"down")}
+}
+async function refreshW(){
+  if(!W.owner)return;const b=t=>call(t,"0x70a08231"+pad(W.acct).slice(2));
+  const [x,u]=await Promise.all([b(CFG.xten),b(CFG.usdc)]);W.bx=Number(BigInt(x))/1e6;W.bu=Number(BigInt(u))/1e6;
+  setTxt("aBalX","Wallet: "+fmt(W.bx)+" XTEN");setTxt("aBalU","Wallet: "+fmt(W.bu)+" USDC");preview();
+}
+function amountsIn(){const x=Math.max(0,Number($("aX").value)||0),u=Math.max(0,Number($("aU").value)||0);return {x:Math.min(x,W.bx),u:Math.min(u,W.bu),overX:x>W.bx+1e-9,overU:u>W.bu+1e-9}}
+// same rule as the contract: main band ±1800 ticks around the price takes what fits 50/50, the rest goes to the one-coin leftover band
+function preview(){
+  const pv=$("aPrev");pv.replaceChildren();if(!snap||!D)return;const a=amountsIn();
+  if(a.overX||a.overU){addMsg("That's more than your wallet holds.","down");$("aGo").disabled=true;return}
+  const s=snap,P=s.ref.price,t=s.mine.tick,mid=Math.floor(t/SPACING)*SPACING,bl=mid-HALF,bu=mid+SPACING+HALF;
+  const cur=$("posCoins")._xu||{X:0,U:0};const X=cur.X+a.x,U=cur.U+a.u;
+  const one=amounts(1e6,bl,bu,s.mine.sqrtP);const L=Math.min(one.x>0?X/one.x:Infinity,one.y>0?U/one.y:Infinity);
+  const mx=L*one.x,mu=L*one.y,rx=X-mx,ru=U-mu;
+  const r=(k,v)=>{const tr=document.createElement("tr");const a1=document.createElement("td");a1.textContent=k;const b1=document.createElement("td");b1.textContent=v;tr.append(a1,b1);pv.appendChild(tr)};
+  r("You add",`${fmt(a.x)} XTEN + ${fmt(a.u)} USDC (${usd(a.x*P+a.u)})`);
+  r("Pool after, about",`${fmt(X)} XTEN + ${fmt(U)} USDC (${usd(X*P+U)})`);
+  r("Main band (both coins)",`${fmt(mx)} XTEN + ${fmt(mu)} USDC`);
+  r("Leftover band (one coin)",rx>ru/P?`${fmt(rx)} XTEN, sells as price rises`:`${fmt(ru)} USDC, buys as price falls`);
+  const near=Math.abs(s.mine.tick-s.ref.tick)<=CFG.maxGap;
+  $("aGo").disabled=!(a.x>0||a.u>0)||!near;
+  addMsg(near?"Fees waiting are folded in too. The whole pool re-centres around today's price.":"Your pool's price is too far from the big pool right now, so the contract would refuse. Wait for the next trade to bring it back.",near?"":"down");
+}
+async function waitTx(h){for(let k=0;k<90;k++){const r=await rpc("eth_getTransactionReceipt",[h]).catch(()=>null);if(r)return r.status==="0x1";await new Promise(z=>setTimeout(z,2000))}throw new Error("no receipt after 3 minutes")}
+async function addGo(){
+  const a=amountsIn();if(!(a.x>0||a.u>0)||!W.owner)return;const go=$("aGo");go.disabled=true;
+  try{
+    const ax=units(a.x),au=units(a.u),me=W.acct;
+    for(const [tok,amt,name] of [[CFG.xten,ax,"XTEN"],[CFG.usdc,au,"USDC"]]){if(amt===0n)continue;
+      const al=BigInt(await call(tok,"0xdd62ed3e"+pad(me).slice(2)+pad(CFG.hook).slice(2)));
+      if(al<amt){addMsg(`Step: approve exactly ${fmt(Number(amt)/1e6)} ${name}. Confirm in your wallet.`);
+        const h=await wcall("eth_sendTransaction",[{from:me,to:tok,data:"0x095ea7b3"+pad(CFG.hook).slice(2)+u256(amt)}]);
+        addMsg(`Waiting for the ${name} approval…`);if(!await waitTx(h))throw new Error(name+" approval failed")}}
+    // fresh price window right before sending: your pool's tick ±60 (about ±0.6%)
+    const mine=slot0(await ext(CFG.mySlot0)),lo=mine.tick-WIN,hi=mine.tick+WIN;
+    const data="0xb4e5c441"+u256(ax)+u256(au)+i24w(lo)+i24w(hi);
+    addMsg("Checking the deposit will go through…");
+    try{await rpc("eth_call",[{from:me,to:CFG.hook,data},"latest"],1)}catch(e){throw new Error(/38aa5c15|PriceMoved/i.test(String(e))?"price moved or is too far from the big pool; try again in a minute":"the check failed ("+e.message+")")}
+    addMsg("Step: add to the pool. Confirm in your wallet.");
+    const h=await wcall("eth_sendTransaction",[{from:me,to:CFG.hook,data}]);addMsg("Waiting for the deposit…");
+    if(!await waitTx(h))throw new Error("the deposit transaction failed on chain");
+    addMsg("Done. Your coins are in the pool. Numbers update on the next read.","up");$("aX").value="";$("aU").value="";await refreshW();load();
+  }catch(e){addMsg("Stopped: "+(e.message||e)+". Nothing else was sent.","down")}
+  finally{go.disabled=false;preview()}
+}
+$("aConnect").addEventListener("click",connectW);$("aGo").addEventListener("click",addGo);
+for(const id of ["aX","aU"])$(id).addEventListener("input",preview);
+$("aMaxX").addEventListener("click",()=>{$("aX").value=W.bx;preview()});$("aMaxU").addEventListener("click",()=>{$("aU").value=W.bu;preview()});
+
 // ---------- feedback (visual only: never changes a number) ----------
 const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
 function bump(id,n){const e=$(id);if(RM||!isFinite(n))return;const was=e._n;e._n=n;if(was==null||Math.abs(n-was)<1e-9)return;
@@ -662,7 +756,7 @@ function render(){
   const X=bandX+ufX,U=bandU+ufU,V=X*P+U,uf=ufX*P+ufU;
 
   // hero
-  $("posValue").textContent=usd(V);
+  $("posValue").textContent=usd(V);$("posCoins")._xu={X,U};
   $("posCoins").textContent=`${fmt(X)} XTEN + ${fmt(U)} USDC`+(uf>0.0005?` · includes ${usd(uf,3)} of fees not yet added to the bands`:"");
   const holdNow=s.bx*P+s.bu$;
   const hasBasis=D.basis.length>0;
@@ -729,6 +823,7 @@ function render(){
   if(s.w){setTxt("wX",fmt(s.w[0]));setTxt("wU",fmt(s.w[1]));setTxt("wV",usd(s.w[0]*P+s.w[1]))}
 
   drawCompounds(uf,ufX,ufU,sole);
+  if(W.owner)preview();
   {const xv=X*P,sh=V>0?xv/V*100:0;$("splitX").style.width=sh.toFixed(1)+"%";setTxt("split",`${sh.toFixed(1)}% XTEN · ${(100-sh).toFixed(1)}% USDC`)}
   H=buildHist({sole,B,L,I,ufX,ufU,idX:s.idX,idU:s.idU,price:s.mine.price,V,bx:s.bx,bu:s.bu$,fees:D.feeUsd});drawHist();
   const nb=D.swaps.filter(x=>(!D.since||cmp(x,D.since)>=0)&&x.a0>0).length;{const e=$("sSplit");e.replaceChildren();const g=document.createElement("span");g.className="up";g.textContent=nb+" buys";const r=document.createElement("span");r.className="down";r.textContent=(D.n-nb)+" sells";e.append(g," · ",r)}
