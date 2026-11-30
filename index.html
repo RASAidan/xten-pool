@@ -95,6 +95,7 @@ h1{font:600 20px/1.2 var(--sans);margin:0;letter-spacing:-.02em}
 .rail{position:absolute;left:0;right:0;top:44px;height:6px;border-radius:3px;background:var(--line)}
 .band{position:absolute;top:44px;height:6px;border-radius:3px}
 .band.main{background:var(--accent)}
+.band.inner{top:34px;height:4px;border-radius:2px;background:var(--ok)}
 .band.left{top:56px;height:4px;border-radius:2px;background:repeating-linear-gradient(90deg,var(--warn) 0 4px,transparent 4px 7px)}
 .mark{position:absolute;top:28px;height:38px;width:2px;background:var(--fg);transform:translateX(-1px);transition:left .8s var(--ease)}
 .mark::after{content:"";position:absolute;left:50%;top:13px;width:10px;height:10px;border-radius:50%;transform:translateX(-50%);background:var(--fg);border:2px solid var(--panel)}
@@ -196,7 +197,7 @@ code{font-family:var(--mono);font-size:11px;word-break:break-all;color:var(--mut
 
   <!-- compounding -->
   <section class="card">
-    <div class="head"><h2>Compounding</h2><span class="muted" style="font-size:12px">Fees go back into the pool at each re-centre or deposit</span></div>
+    <div class="head"><h2>Compounding</h2><span class="muted" style="font-size:12px">Every 30 trades fees go into the inner band; a re-centre or deposit folds everything back</span></div>
     <div class="trio">
       <div><div class="lbl">Times compounded</div><div class="v num" id="cN">—</div><div class="s" id="cNs"></div></div>
       <div><div class="lbl">Last compounded</div><div class="v num" id="cLast">—</div><div class="s num" id="cLasts"></div></div>
@@ -206,7 +207,7 @@ code{font-family:var(--mono);font-size:11px;word-break:break-all;color:var(--mut
       <thead><tr><th>When</th><th>Why</th><th>XTEN added</th><th>USDC added</th><th>Worth then</th></tr></thead>
       <tbody id="cLog"><tr><td colspan="5" class="muted">Reading…</td></tr></tbody>
     </table></div>
-    <p class="note" id="cNote">Fees from trades build up outside the bands. A re-centre (or a deposit) pulls everything out and puts it back in one go, fees included. That is the compound. Amounts are summed from the trade records between compounds, each valued at its trade's price.</p>
+    <p class="note" id="cNote">Fees from trades build up outside the bands. Every 30th trade (if the price is near the big pool) the pool collects them and puts them, plus the old inner band, into a fresh inner band of about ±4% around the price. A re-centre or deposit pulls everything out and rebuilds the main bands, fees and inner band included. Each of those is a compound. Amounts are summed from the trade records between compounds, each valued at its trade's price.</p>
   </section>
 
   <!-- stat strip -->
@@ -232,6 +233,7 @@ code{font-family:var(--mono);font-size:11px;word-break:break-all;color:var(--mut
     <div class="legend">
       <span><span class="sw" style="background:var(--accent)"></span>Main band (earns on both sides)</span>
       <span><span class="sw" style="background:var(--warn)"></span>Leftover band (one coin, waits for price)</span>
+      <span><span class="sw" style="background:var(--ok)"></span>Inner band (fees, about ±4%, refilled every 30 trades)</span>
       <span><span class="sw" style="background:var(--fg);width:3px"></span>Your pool's price</span>
       <span><span class="sw" style="border:1px dashed var(--muted);width:0;height:10px"></span>Big pool's price</span>
     </div>
@@ -304,20 +306,21 @@ const CFG={
   rpc:"https://rpc.mainnet.arc.io",
   explorer:"https://explorer.arc.io",
   manager:"0x8366a39CC670B4001A1121B8F6A443A643e40951",
-  hook:"0x06958ef57bf59cd972fd1861c8e8f79be1920040",
-  poolId:"0x38081d75382e308f6c7f6f01f94afc91df2fecc3b94d77a7735002303fa0d49a",
+  hook:"0xf994dec0cbbb9aa1efc94d9044510a39e38d4040",
+  poolId:"0xc8b877215ebb7c24dc2a1b2a329b637ce586bb9f93114d7e6f277d991ef2c913",
   xten:"0x10DEDcBc9601aeC2A941EDbB4D13FcA7Fc820f38",
   usdc:"0x3600000000000000000000000000000000000000",
   refPool:"0x74a865613b93f362d7cc09d338dfce0043ed2af45756e7e5e22eea17f46ed04c",
   refSlot0:"0x192f1597a15b2c93eab74e28c145c50ac46dfe966653fbe15220cc652bcbb1a8",
-  mySlot0:"0xcdfba698c399c51fad4f48c5b058e9e75f6567ac44093c0095903f118114e434",
-  startBlock:33896499,
+  mySlot0:"0x09305fe6fc1da67dd77dadeff6e82ed10053c39782bb7d0b2bbffd8a83bed022",
+  startBlock:33926884,
   maxGap:150,      // ticks: hook only acts when its price is this close to the big pool
   showWallet:false,
   me:"",          // only used when showWallet is true
   dec:1e6
 };
 const T_SWAP="0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f";
+const T_FED="0x69a41c45be4cb7ac3f190ad9c0adc51258910681e36c38e4c644a230c203989d";
 const T_REC="0xe81c4f64222d6028feac63e712d9055f64e3069ea1675cd5111633f1be0c6aa4";
 const T_XFER="0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 const STALE_MS=75000;
@@ -362,8 +365,8 @@ function slot0(word){const w=BigInt(word);const sp=Number(w&((1n<<160n)-1n))/2**
 function amounts(L,lo,hi,sqrtP){const a=1.0001**(lo/2),b=1.0001**(hi/2),s=Math.min(Math.max(sqrtP,a),b);return {x:L*(1/s-1/b)/CFG.dec,y:L*(s-a)/CFG.dec}}
 
 // ---------- event store: scanned once, then only new blocks (kept in this browser) ----------
-const KEY="xtenpool:"+CFG.hook.toLowerCase()+":v3";
-let S={to:CFG.startBlock-1,swaps:[],recs:[],xin:[],xout:[],times:{},prices:{}};
+const KEY="xtenpool:"+CFG.hook.toLowerCase()+":v4";
+let S={to:CFG.startBlock-1,swaps:[],recs:[],feeds:[],xin:[],xout:[],times:{},prices:{}};
 try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s&&s.to>=CFG.startBlock-1&&Array.isArray(s.swaps))S=s}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 let chunk=50000,scanning=false;
@@ -380,7 +383,7 @@ async function scan(){
       try{
         res=await Promise.all([
           getLogs({address:CFG.manager,topics:[T_SWAP,CFG.poolId]},a,b),
-          getLogs({address:CFG.hook,topics:[T_REC]},a,b),
+          getLogs({address:CFG.hook,topics:[[T_REC,T_FED]]},a,b),
           getLogs({address:[CFG.xten,CFG.usdc],topics:[T_XFER,null,hk]},a,b),
           getLogs({address:[CFG.xten,CFG.usdc],topics:[T_XFER,hk]},a,b)]);
       }catch(e){if(chunk>2000){chunk=Math.floor(chunk/2);continue}throw e}
@@ -388,7 +391,7 @@ async function scan(){
       const mgr=pad(CFG.manager).toLowerCase();
       for(const l of sw){const w=words(l.data),o=ord(l);
         S.swaps.push({...o,a0:Number(toI(w[0]))/CFG.dec,a1:Number(toI(w[1]))/CFG.dec,p:(Number(BigInt("0x"+w[2]))/2**96)**2,fee:Number(BigInt("0x"+w[5]))/1e6})}
-      for(const l of rc){const w=words(l.data);S.recs.push({...ord(l),lo:Number(toI(w[1])),hi:Number(toI(w[2]))})}
+      for(const l of rc){const w=words(l.data);if(l.topics[0]===T_FED)S.feeds.push({...ord(l),lo:Number(toI(w[1])),hi:Number(toI(w[2]))});else S.recs.push({...ord(l),lo:Number(toI(w[1])),hi:Number(toI(w[2]))})}
       const tok=l=>l.address.toLowerCase()===CFG.xten.toLowerCase()?"x":"u";
       for(const l of xi){if(l.topics[1].toLowerCase()===mgr)continue;S.xin.push({...ord(l),k:tok(l),amt:Number(BigInt(l.data))/CFG.dec})}
       for(const l of xo){if(l.topics[2].toLowerCase()===mgr)continue;S.xout.push({...ord(l),k:tok(l),amt:Number(BigInt(l.data))/CFG.dec})}
@@ -417,7 +420,7 @@ function derive(){
   const depTx=new Set(deps.map(d=>d.tx));
   const autoRecs=S.recs.filter(r=>!depTx.has(r.tx));
   // last moment fees were folded into the bands (any re-centre, or a withdrawal)
-  const folds=[...S.recs,...wds].sort(cmp);const lastFold=folds[folds.length-1];
+  const folds=[...S.recs,...S.feeds,...wds].sort(cmp);const lastFold=folds[folds.length-1];
   const since=basis.length?basis[0]:null;
   let feeUsd=0,vol=0,n=0,ufX=0,ufU=0;const pts=[];
   const swaps=[...S.swaps].sort(cmp);
@@ -444,16 +447,18 @@ async function load(){
     D=derive();
     const reads=[ext(CFG.refSlot0),ext(CFG.mySlot0),ext(addSlot(CFG.mySlot0,3))];
     const g=s=>call(CFG.hook,s);
-    for(const s of ["0xfa082743","0x888a9134","0x51e87af7","0x0f35bcac","0x2d4b85b2","0x9cc27c21","0x290fc14a"])reads.push(g(s));
+    for(const s of ["0xfa082743","0x888a9134","0x51e87af7","0x0f35bcac","0x2d4b85b2","0x9cc27c21","0x290fc14a","0x086091c0","0x44bab42f","0x5f710232"])reads.push(g(s));
+    {const b=t=>call(t,"0x70a08231"+pad(CFG.hook).slice(2));reads.push(b(CFG.xten),b(CFG.usdc))}
     if(CFG.showWallet&&CFG.me){const b=t=>call(t,"0x70a08231"+pad(CFG.me).slice(2));reads.push(b(CFG.xten),b(CFG.usdc))}
     const r=await Promise.all(reads);
     const ref=slot0(r[0]),mine=slot0(r[1]),poolLiq=BigInt(r[2]);
     const [bl,bu,ll,lu]=[r[3],r[4],r[5],r[6]].map(i24);
     const bL=BigInt(r[7]),lL=BigInt(r[8]),rc=Number(BigInt(r[9]));
+    const il=i24(r[10]),iu=i24(r[11]),iL=BigInt(r[12]),idX=Number(BigInt(r[13]))/CFG.dec,idU=Number(BigInt(r[14]))/CFG.dec;
     // basis: what was put in and what it was worth then
     let bx=0,bu$=0,bv=0,bok=true;
     for(const d of D.basis){const p=await depPrice(d.bn);if(p==null)bok=false;d.p=p;d.v=d.x*(p??ref.price)+d.u;bx+=d.x;bu$+=d.u;bv+=d.v}
-    snap={ref,mine,poolLiq,bl,bu,ll,lu,bL,lL,rc,bx,bu$,bv,bok,w:r.length>10?[Number(BigInt(r[10]))/CFG.dec,Number(BigInt(r[11]))/CFG.dec]:null};
+    snap={ref,mine,poolLiq,bl,bu,ll,lu,bL,lL,rc,il,iu,iL,idX,idU,bx,bu$,bv,bok,w:r.length>15?[Number(BigInt(r[15]))/CFG.dec,Number(BigInt(r[16]))/CFG.dec]:null};
     render();
     lastOk=Date.now();lastErr="";
   }catch(e){lastErr=e.message||String(e)}
@@ -473,12 +478,12 @@ function feeDrop(){
   prevFee=D.feeUsd;prevN=D.n}
 
 function drawCompounds(uf,ufX,ufU,sole){
-  const depTx=D.depTx;const folds=[...S.recs.map(r=>({...r,kind:depTx.has(r.tx)?"dep":"auto"})),...D.wds.map(w=>({...w,kind:"wd"}))].sort(cmp);
+  const depTx=D.depTx;const folds=[...S.recs.map(r=>({...r,kind:depTx.has(r.tx)?"dep":"auto"})),...S.feeds.map(f=>({...f,kind:"feed"})),...D.wds.map(w=>({...w,kind:"wd"}))].sort(cmp);
   const sw=D.swaps;let j=0;const out=[];
   for(const f of folds){let x=0,u=0,v=0,n=0;
     while(j<sw.length&&cmp(sw[j],f)<0){const t=sw[j];if(t.a0<0)x+=-t.a0*t.fee;else u+=-t.a1*t.fee;v+=t.feeUsd;n++;j++}
     if(f.kind!=="wd"&&n>0)out.push({...f,x,u,v,n})}
-  setTxt("cN",String(out.length));setTxt("cNs",out.length?`${out.filter(c=>c.kind==="auto").length} by auto re-centre, ${out.filter(c=>c.kind==="dep").length} with a deposit`:"Not yet. Happens on the first re-centre.");
+  setTxt("cN",String(out.length));setTxt("cNs",out.length?`${out.filter(c=>c.kind==="feed").length} into the inner band, ${out.filter(c=>c.kind==="auto").length} by re-centre, ${out.filter(c=>c.kind==="dep").length} with a deposit`:"Not yet. First one at trade 30.");
   const last=out[out.length-1];
   setTxt("cLast",last?ago(Date.now()-S.times[last.bn])+" ago":"Never");setTxt("cLasts",last?`${usd(last.v,last.v<1?3:2)} of fees put back in`:"");
   setTxt("cWait",usd(uf,3));
@@ -487,15 +492,15 @@ function drawCompounds(uf,ufX,ufU,sole){
   if(!out.length){const tr=document.createElement("tr");const td=document.createElement("td");td.colSpan=5;td.className="muted";td.textContent=sole?`Nothing compounded yet. ${fmt(ufX,4)} XTEN + ${fmt(ufU,4)} USDC of fees are waiting.`:"Nothing compounded yet.";tr.appendChild(td);tb.appendChild(tr)}
   for(const c of [...out].reverse()){const a=document.createElement("a");a.href=CFG.explorer+"/tx/"+c.tx;a.target="_blank";a.rel="noopener";
     a.textContent=new Date(S.times[c.bn]).toLocaleString(undefined,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
-    const w=document.createElement("span");w.className="tag "+(c.kind==="auto"?"t-rec":"t-dep");w.textContent=c.kind==="auto"?`Auto re-centre · ${c.n} trades`:`Your deposit · ${c.n} trades`;
+    const w=document.createElement("span");w.className="tag "+(c.kind==="feed"?"t-buy":c.kind==="auto"?"t-rec":"t-dep");w.textContent=(c.kind==="feed"?"Inner band fed":c.kind==="auto"?"Auto re-centre":"Your deposit")+` · ${c.n} trades`;
     rowC([a,w,fmt(c.x,4),fmt(c.u,4),usd(c.v,3)])}
 }
 
 function render(){
   const s=snap;const P=s.ref.price;
-  const B=amounts(Number(s.bL),s.bl,s.bu,s.mine.sqrtP),L=amounts(Number(s.lL),s.ll,s.lu,s.mine.sqrtP);
-  const bandX=B.x+L.x,bandU=B.y+L.y;
-  const sole=(()=>{const inB=s.mine.tick>=s.bl&&s.mine.tick<s.bu,inL=s.mine.tick>=s.ll&&s.mine.tick<s.lu;const ours=(inB?s.bL:0n)+(inL?s.lL:0n);return s.poolLiq<=ours+ours/1000n+1n})();
+  const B=amounts(Number(s.bL),s.bl,s.bu,s.mine.sqrtP),L=amounts(Number(s.lL),s.ll,s.lu,s.mine.sqrtP),I=amounts(Number(s.iL),s.il,s.iu,s.mine.sqrtP);
+  const bandX=B.x+L.x+I.x+s.idX,bandU=B.y+L.y+I.y+s.idU;
+  const sole=(()=>{const inB=s.mine.tick>=s.bl&&s.mine.tick<s.bu,inL=s.mine.tick>=s.ll&&s.mine.tick<s.lu;const inI=s.iL>0n&&s.mine.tick>=s.il&&s.mine.tick<s.iu;const ours=(inB?s.bL:0n)+(inL?s.lL:0n)+(inI?s.iL:0n);return s.poolLiq<=ours+ours/1000n+1n})();
   const ufX=sole?D.ufX:0,ufU=sole?D.ufU:0;
   const X=bandX+ufX,U=bandU+ufU,V=X*P+U,uf=ufX*P+ufU;
 
@@ -534,7 +539,7 @@ function render(){
   setTxt("rMin",s.bL>0n?px(mLo):"—");setTxt("rMax",s.bL>0n?px(mHi):"—");setTxt("rNow",px(now));
   setTxt("rMinPct",s.bL>0n?pct((mLo/now-1)*100)+" from now":"","s num down");setTxt("rMaxPct",s.bL>0n?pct((mHi/now-1)*100)+" from now":"","s num up");
   const nn=$("rNowNote");nn.textContent=inR?"IN RANGE":s.bL===0n?"WAITING":"OUT OF RANGE";nn.className="s "+(inR?"ok":s.bL===0n?"warn":"bad");
-  drawTrack({mLo,mHi,lLo,lHi,now,ref:P,mainOn:s.bL>0n,leftOn:s.lL>0n});
+  drawTrack({mLo,mHi,lLo,lHi,iLo:tp(s.il),iHi:tp(s.iu),innerOn:s.iL>0n,now,ref:P,mainOn:s.bL>0n,leftOn:s.lL>0n});
   $("rangeNote").textContent=s.bL>0n?`The pool re-centres around the new price when a trade pushes it past the main band (and it is within about 1.5% of the big pool). Big pool price now: ${px(P)}.`:`Big pool price now: ${px(P)}.`;
 
   // breakdown
@@ -555,9 +560,11 @@ function render(){
   const bandRow=(name,lo,hi,a,on)=>row([name,on?`${px(lo)} – ${px(hi)}`:"empty",fmt(a.x),fmt(a.y),usd(a.x*P+a.y)]);
   pc.appendChild(bandRow("Main",mLo,mHi,B,s.bL>0n));
   pc.appendChild(bandRow("Leftover",lLo,lHi,L,s.lL>0n));
+  pc.appendChild(bandRow("Inner (fees)",tp(s.il),tp(s.iu),I,s.iL>0n));
+  if(s.idX+s.idU>0.0000005)pc.appendChild(row(["Idle in hook","waits for next feed",fmt(s.idX,4),fmt(s.idU,4),usd(s.idX*P+s.idU,3)]));
   if(uf>0)pc.appendChild(row(["Fees waiting","next re-centre",fmt(ufX),fmt(ufU),usd(uf,3)]));
   [...pc.querySelectorAll("tr")].forEach(tr=>tr.children[1].classList.add("hide-sm"));
-  $("foldNote").textContent="Fees are added into the bands each time the pool re-centres."+(uf>0?" Fees from trades since the last re-centre are shown on their own row (worked out from the trade records).":"");
+  $("foldNote").textContent="Fees go into the inner band every 30 trades, and into the main bands at each re-centre."+(uf>0?" Fees from trades since the last re-centre are shown on their own row (worked out from the trade records).":"");
 
   // others in my pool?
   const o=$("others");o.hidden=sole;if(!sole)o.textContent="Someone else has added coins to your pool, so trade fees are now shared. The fee numbers on this page count every fee and will be too high.";
@@ -572,10 +579,11 @@ function render(){
 
 function drawTrack(b){
   const el=$("track");el.querySelectorAll(":scope>:not(.rail)").forEach(n=>n.remove());
-  const vals=[b.now,b.ref];if(b.mainOn)vals.push(b.mLo,b.mHi);if(b.leftOn)vals.push(b.lLo,b.lHi);
+  const vals=[b.now,b.ref];if(b.mainOn)vals.push(b.mLo,b.mHi);if(b.leftOn)vals.push(b.lLo,b.lHi);if(b.innerOn)vals.push(b.iLo,b.iHi);
   let lo=Math.min(...vals),hi=Math.max(...vals);const padv=(hi-lo)*0.08||lo*0.02;lo-=padv;hi+=padv;
   const x=v=>((v-lo)/(hi-lo)*100);
   const add=(cls,style,text)=>{const d=document.createElement("div");d.className=cls;Object.assign(d.style,style);if(text)d.textContent=text;el.appendChild(d);return d};
+  if(b.innerOn)add("band inner",{left:x(b.iLo)+"%",width:Math.max(.5,x(b.iHi)-x(b.iLo))+"%"});
   if(b.leftOn)add("band left",{left:x(b.lLo)+"%",width:Math.max(.5,x(b.lHi)-x(b.lLo))+"%"});
   if(b.mainOn)add("band main",{left:x(b.mLo)+"%",width:Math.max(.5,x(b.mHi)-x(b.mLo))+"%"});
   const edges=[];if(b.mainOn)edges.push(b.mLo,b.mHi);if(b.leftOn)edges.push(b.lLo,b.lHi);
