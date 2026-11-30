@@ -97,13 +97,9 @@ svg text{fill:var(--muted);font-size:11px}
 
   <section class="card">
     <h2>What you put in</h2>
-    <p class="small">Used for the profit numbers. Saved in this browser only.</p>
-    <form class="row" id="inForm">
-      <label for="inX">XTEN in<input id="inX" type="number" step="any" value="35"></label>
-      <label for="inU">USDC in<input id="inU" type="number" step="any" value="5"></label>
-      <label for="inP">XTEN price at start<input id="inP" type="number" step="any" value="0.1404"></label>
-      <button type="submit">Save</button>
-    </form>
+    <p class="small">Read from the chain: every coin your wallet sent to the pool hook. Withdrawing everything resets this to zero.</p>
+    <table><thead><tr><th>When</th><th>XTEN</th><th>USDC</th><th>XTEN price then</th><th>Value then</th></tr></thead><tbody id="deps"><tr><td colspan="5">Reading…</td></tr></tbody></table>
+    <p class="small" id="depTotal"></p>
   </section>
 
   <section class="card small">
@@ -139,9 +135,6 @@ const i24=h=>{let v=parseInt(h.slice(-6),16);if(v>=2**23)v-=2**24;return v};
 const usd=v=>(v<0?"-":"")+"$"+Math.abs(v).toFixed(2);
 const sgn=(el,v,base)=>{el.textContent=(v>=0?"+":"")+usd(v)+(base?` (${(v/base*100>=0?"+":"")}${(v/base*100).toFixed(1)}%)`:"");el.className="big "+(v>=0?"ok":"bad")};
 function amounts(L,lo,hi,sqrtP){const a=1.0001**(lo/2),b=1.0001**(hi/2),s=Math.min(Math.max(sqrtP,a),b);return {x:L*(1/s-1/b)/CFG.dec,y:L*(s-a)/CFG.dec}}
-function inputs(){let s={};try{s=JSON.parse(localStorage.getItem("xtenPoolIn")||"{}")}catch(e){}return {x:+(s.x??$("inX").value),u:+(s.u??$("inU").value),p:+(s.p??$("inP").value)}}
-try{const s=JSON.parse(localStorage.getItem("xtenPoolIn")||"{}");if(s.x!=null){$("inX").value=s.x;$("inU").value=s.u;$("inP").value=s.p}}catch(e){}
-$("inForm").addEventListener("submit",e=>{e.preventDefault();try{localStorage.setItem("xtenPoolIn",JSON.stringify({x:+$("inX").value,u:+$("inU").value,p:+$("inP").value}))}catch(err){}load()});
 $("refresh").addEventListener("click",load);
 
 function drawChart(price,bands){const el=$("chart");const W=el.clientWidth||600,H=120;
@@ -156,7 +149,7 @@ async function load(){
   const [refW,myW,code,wx,wu]=await Promise.all([call(CFG.manager,"0x1e2eaeaf"+CFG.refSlot0.slice(2)),call(CFG.manager,"0x1e2eaeaf"+CFG.mySlot0.slice(2)),rpc("eth_getCode",[CFG.hook,"latest"]),bal(CFG.xten),bal(CFG.usdc)]);
   const ref=slot0(refW),P=ref.price;
   $("wX").textContent=wx.toLocaleString(undefined,{maximumFractionDigits:2});$("wU").textContent=wu.toFixed(2);$("wV").textContent=usd(wx*P+wu);
-  const inp=inputs();const holdNow=inp.x*P+inp.u,usdStart=inp.x*inp.p+inp.u;
+  const bs=await basis(ref.price);const holdNow=bs.x*P+bs.u,usdStart=bs.usd;
   const deployed=code&&code.length>2;$("notDeployed").hidden=deployed;
   let prices=`Big pool price: ${P.toFixed(5)} USDC per XTEN.`;
   if(!deployed){$("status").textContent="Not deployed";$("status").className="big warn";$("statusNote").textContent="Say go to deploy";$("prices").textContent=prices;drawChart(P,[]);}
@@ -167,7 +160,7 @@ async function load(){
    const B=amounts(Number(BigInt(bL)),i24(bl),i24(bu),mine.sqrtP),Lm=amounts(Number(BigInt(lL)),i24(ll),i24(lu),mine.sqrtP);
    const X=B.x+Lm.x,U=B.y+Lm.y,V=X*P+U;
    $("posValue").textContent=usd(V);$("posCoins").textContent=`${X.toFixed(2)} XTEN + ${U.toFixed(2)} USDC`;
-   sgn($("pnlHold"),V-holdNow,holdNow);sgn($("pnlUsd"),V-usdStart,usdStart);
+   if(bs.ok){sgn($("pnlHold"),V-holdNow,holdNow);sgn($("pnlUsd"),V-usdStart,usdStart)}else{$("pnlHold").textContent="—";$("pnlUsd").textContent="—"}
    const inR=mine.tick>=i24(bl)&&mine.tick<i24(bu);const near=Math.abs(mine.tick-ref.tick)<=450;
    $("status").textContent=V===0?"Empty":inR?"In range":"Out of range";$("status").className="big "+(V===0?"warn":inR?"ok":"bad");
    $("statusNote").textContent=V===0?"No coins in the pool":inR?"Earning fees on every trade":(near?"Next trade re-centres it":"Waiting for price to return near the big pool");
@@ -204,6 +197,33 @@ async function activity(){
   if(!rows.length){const tr=document.createElement("tr");const td=document.createElement("td");td.colSpan=4;td.textContent="Nothing yet";tr.appendChild(td);tb.appendChild(tr)}
   rows.forEach(r=>{const tr=document.createElement("tr");[new Date(r.t).toLocaleString(),r.what,r.detail,r.gas].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td)});tb.appendChild(tr)});
  }catch(e){$("log").innerHTML="";const tr=document.createElement("tr");const td=document.createElement("td");td.colSpan=4;td.textContent="Couldn't read activity: "+e.message;tr.appendChild(td);$("log").appendChild(tr)}
+}
+
+const T_XFER="0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+let basisCache=null,basisAt=0;
+async function priceAt(bn){try{return slot0(await rpc("eth_call",[{to:CFG.manager,data:"0x1e2eaeaf"+CFG.refSlot0.slice(2)},bn])).price}catch(e){return null}}
+async function basis(curP){
+ if(basisCache&&Date.now()-basisAt<120000)return basisCache;
+ try{
+  const me=pad(CFG.me),hk=pad(CFG.hook);const ev=[];
+  for(const [tok,name] of [[CFG.xten,"x"],[CFG.usdc,"u"]]){
+   for(const l of await logsFrom(tok,[T_XFER,"0x"+me,"0x"+hk]))ev.push({bn:l.blockNumber,i:parseInt(l.logIndex,16),k:name,amt:Number(BigInt(l.data))/CFG.dec,dir:1});
+   for(const l of await logsFrom(tok,[T_XFER,"0x"+hk,"0x"+me]))ev.push({bn:l.blockNumber,i:parseInt(l.logIndex,16),k:name,amt:0,dir:-1});
+  }
+  ev.sort((a,b)=>parseInt(a.bn,16)-parseInt(b.bn,16)||a.i-b.i);
+  let rows=[],cur=null;
+  for(const e of ev){
+   if(e.dir<0){rows=[];cur=null;continue}
+   if(!cur||cur.bn!==e.bn){cur={bn:e.bn,x:0,u:0};rows.push(cur)}
+   cur[e.k]+=e.amt}
+  let x=0,u=0,usdv=0;
+  for(const r of rows){r.p=(await priceAt(r.bn))??curP;r.t=await blockTime(r.bn);r.v=r.x*r.p+r.u;x+=r.x;u+=r.u;usdv+=r.v}
+  const tb=$("deps");tb.replaceChildren();
+  if(!rows.length){const tr=document.createElement("tr");const td=document.createElement("td");td.colSpan=5;td.textContent="Nothing in the pool";tr.appendChild(td);tb.appendChild(tr)}
+  rows.forEach(r=>{const tr=document.createElement("tr");[new Date(r.t).toLocaleString(),r.x.toFixed(2),r.u.toFixed(2),r.p.toFixed(5),usd(r.v)].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td)});tb.appendChild(tr)});
+  $("depTotal").textContent=`Total put in: ${x.toFixed(2)} XTEN + ${u.toFixed(2)} USDC, worth ${usd(usdv)} at the time.`;
+  basisCache={ok:true,x,u,usd:usdv};basisAt=Date.now();return basisCache;
+ }catch(e){$("depTotal").textContent="Couldn't read deposits: "+e.message;return basisCache||{ok:false,x:0,u:0,usd:0}}
 }
 load();setTimeout(activity,3000);setInterval(load,30000);setInterval(activity,120000);
 </script>
