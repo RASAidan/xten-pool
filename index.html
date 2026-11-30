@@ -162,8 +162,11 @@ async function load(){
    $("posValue").textContent=usd(V);$("posCoins").textContent=`${X.toFixed(2)} XTEN + ${U.toFixed(2)} USDC`;
    if(bs.ok){sgn($("pnlHold"),V-holdNow,holdNow);sgn($("pnlUsd"),V-usdStart,usdStart)}else{$("pnlHold").textContent="—";$("pnlUsd").textContent="—"}
    const inR=mine.tick>=i24(bl)&&mine.tick<i24(bu);const near=Math.abs(mine.tick-ref.tick)<=450;
-   $("status").textContent=V===0?"Empty":inR?"In range":"Out of range";$("status").className="big "+(V===0?"warn":inR?"ok":"bad");
-   $("statusNote").textContent=V===0?"No coins in the pool":inR?"Earning fees on every trade":(near?"Next trade re-centres it":"Waiting for price to return near the big pool");
+   const stuck=V>0&&BigInt(bL)===0n;const oneSided=V>0&&(X*P<0.05*V||U<0.05*V);
+   if(V===0){$("status").textContent="Empty";$("status").className="big warn";$("statusNote").textContent="No coins in the pool"}
+   else if(stuck){$("status").textContent="Stuck: auto re-centre is off";$("status").className="big bad";$("statusNote").textContent="A big price jump left only one coin. It will not fix itself. Withdraw all to get your coins back."}
+   else if(inR&&oneSided){$("status").textContent="In range, but nearly one coin";$("status").className="big warn";$("statusNote").textContent="A big price move is close to switching auto re-centre off. Watch it."}
+   else{$("status").textContent=inR?"In range":"Out of range";$("status").className="big "+(inR?"ok":"bad");$("statusNote").textContent=inR?"Earning fees on every trade":(near?"Next trade re-centres it":"Waiting for price to return near the big pool")}
    $("recentres").textContent=Number(BigInt(rc));
    const tp=t=>1.0001**t;const bands=[{name:"Main",lo:tp(i24(bl)),hi:tp(i24(bu)),x:B.x,y:B.y},{name:"Leftover",lo:tp(i24(ll)),hi:tp(i24(lu)),x:Lm.x,y:Lm.y}];
    const tb=$("pieces");tb.replaceChildren();bands.forEach(b=>{const tr=document.createElement("tr");[b.name+" band",`${b.lo.toFixed(4)} – ${b.hi.toFixed(4)}`,b.x.toFixed(2),b.y.toFixed(2),(b.x*P+b.y).toFixed(2)].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td)});tb.appendChild(tr)});
