@@ -114,13 +114,13 @@ svg text{fill:var(--muted);font-size:11px}
 const CFG={
   rpc:"https://rpc.mainnet.arc.io",
   manager:"0x8366a39CC670B4001A1121B8F6A443A643e40951",
-  hook:"0xaa2c87383dee36f35e00f5b25b69de854eff4040",
+  hook:"0x727f29b14762e766ae4ba8277cdc8f60a6610040",
   me:"0x4eA2823EBD8D65e64dFA5C9B7766FC792f2833BA",
   xten:"0x10DEDcBc9601aeC2A941EDbB4D13FcA7Fc820f38",
   usdc:"0x3600000000000000000000000000000000000000",
   refPool:"0x74a865613b93f362d7cc09d338dfce0043ed2af45756e7e5e22eea17f46ed04c",
   refSlot0:"0x192f1597a15b2c93eab74e28c145c50ac46dfe966653fbe15220cc652bcbb1a8",
-  mySlot0:"0xca1a880c51cec6cbbe640f7b6e28807a84d4624116d2740af255b1c594a9353b",
+  mySlot0:"0xb929e6d66131dddb327ed94962c3c460bfe0829cce4a1e237090488425e696c6",
   dec:1e6
 };
 const $=id=>document.getElementById(id);
@@ -175,7 +175,7 @@ async function load(){
   $("when").textContent=new Date().toLocaleString();
  }catch(e){$("err").hidden=false;$("err").textContent="Couldn't read the Arc chain: "+e.message+". Check your internet, then press Refresh now."}
 }
-const START_BLOCK=33886946, ID="0x89e4fc98c7a62743d0719e95952ffd0c28f70e9b1d242543cb6b926823392fd0";
+const START_BLOCK=33893600, ID="0x26396827320bdbe7b4b8a4cbca5aaefc964e35a348b884f490951b8190f2cc6e";
 const T_SWAP="0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f", T_RECENTRE="0xe81c4f64222d6028feac63e712d9055f64e3069ea1675cd5111633f1be0c6aa4";
 const toI=(h)=>{let v=BigInt("0x"+h);if(v>=1n<<255n)v-=1n<<256n;return v};
 const tsCache={};async function blockTime(bn){if(!tsCache[bn]){const b=await rpc("eth_getBlockByNumber",[bn,false]);tsCache[bn]=parseInt(b.timestamp,16)*1000}return tsCache[bn]}
@@ -193,7 +193,7 @@ async function activity(){
   try{const j=await fetch("https://explorer.arc.io/api/v2/addresses/"+CFG.me+"/transactions").then(r=>r.json());
    const label={"0x4e59b44847b379578588920ca78fbf26c0b4956c":"Deployed your pool hook",[CFG.hook.toLowerCase()]:"Your pool hook"};
    for(const t of j.items||[]){if(+t.block_number<START_BLOCK)continue;const to=(t.to?.hash||"").toLowerCase();let what=label[to]||"";
-    if(to===CFG.hook.toLowerCase())what=t.method==="0x8fb4b573"||t.method==="start"?"Started pool, coins in":(t.method||"Pool hook call");
+    if(to===CFG.hook.toLowerCase())what=t.method==="0xbebf4c10"||t.method==="start"?"Started pool, coins in":(t.method||"Pool hook call");
     if(t.method==="approve")what="Approved "+(to===CFG.xten.toLowerCase()?"XTEN":"USDC")+" for the hook";
     if(!what)continue;rows.push({t:Date.parse(t.timestamp),what,detail:(t.status==="ok"?"Success":"Failed")+" · "+t.hash.slice(0,12)+"…",gas:(Number(t.fee?.value||0)/1e18).toFixed(4)})}}catch(e){}
   rows.sort((a,b)=>b.t-a.t);const tb=$("log");tb.replaceChildren();
