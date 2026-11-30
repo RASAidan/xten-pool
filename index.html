@@ -223,7 +223,7 @@ code{font-family:var(--mono);font-size:11px;word-break:break-all;color:var(--mut
       <span><span class="sw" style="background:var(--fg);height:2px"></span>Pool price</span>
     </div>
     <div class="tip num" id="hTip" hidden></div>
-    <p class="note">Hover or tap for the exact numbers at any moment. Each point is worked out from the pool's own trades with the same formulas as the top of the page. Past points use the pool's price at each trade; the last point is "now" and matches the numbers at the top exactly (big pool price). Band settings are read from the chain at each re-centre, deposit or withdrawal. "Fees waiting" assumes you are the only LP, as the rest of the page does.</p>
+    <p class="note">Hover or tap for the exact numbers at any moment. Each point is worked out from the pool's own trades with the same formulas as the top of the page. The chart values everything at this pool's own price at each trade, so its last point can differ by a few dollars from the top of the page, which uses the big pool's price (the read-out at "now" shows both). The coin amounts match the top exactly. Band settings are read from the chain at each re-centre, deposit or withdrawal. "Fees waiting" assumes you are the only LP, as the rest of the page does.</p>
   </section>
 
   <!-- compounding -->
@@ -530,8 +530,8 @@ function buildHist(now){
     ep=e.kind==="wd"?{bl:0,bu:0,ll:0,lu:0,bL:"0",lL:"0"}:st;
     if(e.kind==="wd"&&st)ep={...st,bL:"0",lL:"0"};
     eps.push({t,ep});point(t)}
-  // last point = exactly the numbers in the header (current state, big pool price)
-  pts.push({t:Date.now(),price:now.price,B:now.B,L:now.L,f:{x:now.ufX,y:now.ufU},hold:now.hold,hx:now.bx,hu:now.bu,now:true,P:now.P});
+  // last point = the current state (same coins as the header); the whole chart is valued at the pool's own price so there is no jump at the end
+  pts.push({t:Date.now(),price:now.price,B:now.B,L:now.L,f:{x:now.ufX,y:now.ufU},hold:now.bx*now.price+now.bu,hx:now.bx,hu:now.bu,now:true,V:now.V});
   return {pts,eps};
 }
 function drawHist(){
@@ -540,7 +540,7 @@ function drawHist(){
   const pts=H.pts,t0=pts[0].t,t1=pts[pts.length-1].t,span=Math.max(1,t1-t0);
   const W=1000,HH=220,X=t=>((t-t0)/span*W);
   // value / coin series per band
-  const val=p=>{const P=p.now?p.P:p.price;
+  const val=p=>{const P=p.price;
     if(hMode==="xten")return [p.B.x,p.L.x,p.f.x,p.hx];
     if(hMode==="usdc")return [p.B.y,p.L.y,p.f.y,p.hu];
     return [p.B.x*P+p.B.y,p.L.x*P+p.L.y,p.f.x*P+p.f.y,p.hold]};
@@ -578,13 +578,14 @@ ${rects}<path d="${pl}" fill="none" stroke="#ededef" stroke-width="1.5" vector-e
   // hover read-out
   const tip=$("hTip");
   const move=ev=>{const host=ev.currentTarget,rc=host.getBoundingClientRect();const fx=(ev.clientX-rc.left)/rc.width;const t=t0+fx*span;
-    let i=0;for(let k=0;k<pts.length;k++)if(pts[k].t<=t)i=k;const p=pts[i],r=rows[i];
+    let i=0;for(let k=0;k<pts.length;k++)if(Math.abs(pts[k].t-t)<Math.abs(pts[i].t-t))i=k;const p=pts[i],r=rows[i];
     for(const id of ["hCur","hCur2"]){const l=$(id);if(l){l.setAttribute("x1",X(p.t));l.setAttribute("x2",X(p.t));l.setAttribute("visibility","visible")}}
-    const P=p.now?p.P:p.price,tot=r[0]+r[1]+r[2];
+    const P=p.price,tot=r[0]+r[1]+r[2];
     tip.hidden=false;tip.replaceChildren();
     const line=(k,v,c)=>{const d=document.createElement("div");const a=document.createElement("span");a.textContent=k;const b=document.createElement("b");b.textContent=v;if(c)b.className=c;d.append(a,b);tip.appendChild(d)};
     line(p.now?"Now":dt(p.t),"");line("Price",px(P));line("Main band",unit(r[0]));line("Leftover band",unit(r[1]));line("Fees waiting",unit(r[2]));line("Total",unit(tot));line("If held",unit(r[3]));
     if(hMode==="usd")line("vs holding",usdS(tot-r[3]),tot-r[3]>=0?"up":"down");
+    if(p.now&&hMode==="usd")line("At big pool price (top of page)",usd(p.V));
     line("Coins",`${fmt(p.B.x+p.L.x+p.f.x)} XTEN + ${fmt(p.B.y+p.L.y+p.f.y)} USDC`);
     const wr=$("hWrap").getBoundingClientRect();tip.style.left=Math.min(wr.width-tip.offsetWidth-4,Math.max(4,ev.clientX-wr.left+14))+"px";tip.style.top=(ev.clientY-wr.top+14)+"px"};
   const leave=()=>{tip.hidden=true;for(const id of ["hCur","hCur2"]){const l=$(id);if(l)l.setAttribute("visibility","hidden")}};
@@ -697,7 +698,7 @@ function render(){
   if(s.w){setTxt("wX",fmt(s.w[0]));setTxt("wU",fmt(s.w[1]));setTxt("wV",usd(s.w[0]*P+s.w[1]))}
 
   drawCompounds(uf,ufX,ufU,sole);
-  H=buildHist({sole,B,L,ufX,ufU,price:s.mine.price,P,hold:holdNow,bx:s.bx,bu:s.bu$});drawHist();
+  H=buildHist({sole,B,L,ufX,ufU,price:s.mine.price,V,bx:s.bx,bu:s.bu$});drawHist();
   const nb=D.swaps.filter(x=>(!D.since||cmp(x,D.since)>=0)&&x.a0>0).length;{const e=$("sSplit");e.replaceChildren();const g=document.createElement("span");g.className="up";g.textContent=nb+" buys";const r=document.createElement("span");r.className="down";r.textContent=(D.n-nb)+" sells";e.append(g," · ",r)}
   drawFees(t0);
   drawLog();
