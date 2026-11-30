@@ -467,14 +467,14 @@ async function depPrice(bn){
 // ---------- all versions: earlier pools are read once from the chain and kept in this browser ----------
 // Money moved from one version to the next shows as "out" of the old pool and "in" to the new one, so it cancels.
 const PAST=[
-  {name:"v3",hook:"0x06958ef57bf59cd972fd1861c8e8f79be1920040",poolId:"0x38081d75382e308f6c7f6f01f94afc91df2fecc3b94d77a7735002303fa0d49a",from:33896499,to:33926884}
+  {name:"v3",hook:"0x06958ef57bf59cd972fd1861c8e8f79be1920040",poolId:"0x38081d75382e308f6c7f6f01f94afc91df2fecc3b94d77a7735002303fa0d49a",from:33896499,to:33930000}
 ];
 const CUR_NAME="v4";
 let PASTD=null;
 async function loadPast(){
   const out=[];
   for(const v of PAST){
-    const k="xtenpool:past:"+v.hook.toLowerCase()+":1";let c=null;
+    const k="xtenpool:past:"+v.hook.toLowerCase()+":2";let c=null;
     try{c=JSON.parse(localStorage.getItem(k)||"null")}catch(e){}
     if(!c){
       const hk=pad(v.hook),mgr=pad(CFG.manager).toLowerCase();const sw=[],xi=[],xo=[];
