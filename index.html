@@ -164,7 +164,7 @@ async function load(){
    const inR=mine.tick>=i24(bl)&&mine.tick<i24(bu);const near=Math.abs(mine.tick-ref.tick)<=450;
    const stuck=V>0&&BigInt(bL)===0n;const oneSided=V>0&&(X*P<0.05*V||U<0.05*V);
    if(V===0){$("status").textContent="Empty";$("status").className="big warn";$("statusNote").textContent="No coins in the pool"}
-   else if(stuck){$("status").textContent="Stuck: auto re-centre is off";$("status").className="big bad";$("statusNote").textContent="A big price jump left only one coin. It will not fix itself. Withdraw all to get your coins back."}
+   else if(stuck){$("status").textContent="Waiting: holding one coin";$("status").className="big warn";$("statusNote").textContent="A big price move left only one coin. It rebuilds by itself when the price comes back. No action needed."}
    else if(inR&&oneSided){$("status").textContent="In range, but nearly one coin";$("status").className="big warn";$("statusNote").textContent="A big price move is close to switching auto re-centre off. Watch it."}
    else{$("status").textContent=inR?"In range":"Out of range";$("status").className="big "+(inR?"ok":"bad");$("statusNote").textContent=inR?"Earning fees on every trade":(near?"Next trade re-centres it":"Waiting for price to return near the big pool")}
    $("recentres").textContent=Number(BigInt(rc));
