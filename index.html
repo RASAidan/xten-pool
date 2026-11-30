@@ -561,7 +561,7 @@ function render(){
   pc.appendChild(bandRow("Main",mLo,mHi,B,s.bL>0n));
   pc.appendChild(bandRow("Leftover",lLo,lHi,L,s.lL>0n));
   pc.appendChild(bandRow("Inner (fees)",tp(s.il),tp(s.iu),I,s.iL>0n));
-  if(s.idX+s.idU>0.0000005)pc.appendChild(row(["Idle in hook","waits for next feed",fmt(s.idX,4),fmt(s.idU,4),usd(s.idX*P+s.idU,3)]));
+  if(s.idX*P+s.idU>=0.001)pc.appendChild(row(["Idle in hook","waits for next feed",fmt(s.idX,4),fmt(s.idU,4),usd(s.idX*P+s.idU,3)]));
   if(uf>0)pc.appendChild(row(["Fees waiting","next re-centre",fmt(ufX),fmt(ufU),usd(uf,3)]));
   [...pc.querySelectorAll("tr")].forEach(tr=>tr.children[1].classList.add("hide-sm"));
   $("foldNote").textContent="Fees go into the inner band every 30 trades, and into the main bands at each re-centre."+(uf>0?" Fees from trades since the last re-centre are shown on their own row (worked out from the trade records).":"");
