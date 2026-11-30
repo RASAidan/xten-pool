@@ -155,6 +155,18 @@ button.primary:disabled{opacity:.4;cursor:not-allowed}
 .note.up{color:var(--ok)}.note.down{color:var(--bad)}
 @media (max-width:620px){.ain{grid-template-columns:1fr}}
 tr.flow{cursor:pointer}tr.flow td{color:var(--muted);font-size:12px}
+tr.clk{cursor:pointer}tr.detail td{background:var(--bg2);white-space:normal;padding:12px 14px}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:6px 18px;font-size:12px;text-align:left}.kv span{color:var(--muted);font-family:var(--sans)}.kv b{font:500 12px var(--mono);word-break:break-all}
+.cp{font-size:11px;padding:1px 7px;margin-left:8px;vertical-align:1px}
+.settings summary{cursor:pointer;list-style:none}.settings summary::-webkit-details-marker{display:none}
+[data-tip]{cursor:help;text-decoration:underline dotted var(--line2);text-underline-offset:4px}
+#tipG{position:fixed;z-index:50;max-width:320px;background:#0e0e10;border:1px solid var(--line2);border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.5;color:var(--fg);pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.5);white-space:pre-line}
+.bigv.fees{font-size:38px;color:var(--ok)}
+.deltas{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.deltas>div{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}
+.deltas .lbl{display:block;font-size:11px}.deltas b{font-weight:500;font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prow .v.sm{font-size:16px}
+@media (max-width:620px){.bigv.fees{font-size:28px}.deltas{grid-template-columns:1fr}}
 footer{font-size:12px;color:var(--dim);display:flex;flex-direction:column;gap:4px;padding-top:8px}
 code{font-family:var(--mono);font-size:11px;word-break:break-all;color:var(--muted)}
 
@@ -200,18 +212,24 @@ code{font-family:var(--mono);font-size:11px;word-break:break-all;color:var(--mut
   <div class="banner" id="stale" hidden></div>
   <div class="banner badb" id="others" hidden></div>
 
-  <!-- hero -->
+  <!-- hero: fees lead -->
   <section class="card hero">
-    <div class="left">
-      <div class="head" style="margin:0"><span class="lbl">Your position now</span><span class="pill" id="status">…</span></div>
-      <div class="bigv num" id="posValue">—</div>
-      <div class="coins num" id="posCoins">—</div>
+    <div class="left" style="position:relative">
+      <div class="head" style="margin:0"><span class="lbl">Fees earned · all versions</span><span class="pill" id="status">…</span></div>
+      <div class="bigv num fees" id="feeBig">—</div>
+      <div class="coins num"><span class="ok" id="feesHero">—</span> at each trade's price · <span id="feesCur"></span></div>
+      <div class="deltas">
+        <div><span class="lbl">Since last read</span><b class="num" id="fdRead">—</b></div>
+        <div><span class="lbl">Last hour</span><b class="num" id="fd1h">—</b></div>
+        <div><span class="lbl">Last 24 hours</span><b class="num" id="fd24">—</b></div>
+      </div>
+      <div class="s num" id="lastTrade" style="margin-top:10px;font-size:12px;color:var(--dim)"></div>
       <div class="note" id="statusNote"></div>
     </div>
     <div class="right" id="heroRight">
-      <div class="prow"><div><div class="lbl">Profit vs just holding</div><div class="s">All versions: the coins you put in, kept in your wallet</div></div><div class="v num" id="pnlHold">—</div></div>
-      <div class="prow"><div><div class="lbl">Profit in dollars</div><div class="s">All versions: vs what you put in, at the price then</div></div><div class="v num" id="pnlUsd">—</div></div>
-      <div class="prow" style="position:relative"><div><div class="lbl">Fees earned</div><div class="s">All versions, paid by traders · <span id="feesCur"></span></div><div class="s num" id="lastTrade"></div></div><div class="v num ok" id="feesHero">—</div></div>
+      <div class="prow"><div><div class="lbl">Coins in the pool</div><div class="s num" id="posCoins">—</div></div><div class="v num sm" id="posValue">—</div></div>
+      <div class="prow"><div><div class="lbl">Vs just holding</div><div class="s">All versions, same coins kept in your wallet</div></div><div class="v num sm" id="pnlHold">—</div></div>
+      <div class="prow"><div><div class="lbl">Dollar profit</div><div class="s">Moves mostly with XTEN's price</div></div><div class="v num sm" id="pnlUsd">—</div></div>
     </div>
   </section>
 
@@ -229,9 +247,10 @@ code{font-family:var(--mono);font-size:11px;word-break:break-all;color:var(--mut
   <!-- history -->
   <section class="card" id="hBox" style="position:relative">
     <div class="head"><div class="filters" id="hTabs" role="group" aria-label="Chart">
-        <button type="button" data-t="value" aria-pressed="true">Value vs hold</button>
+        <button type="button" data-t="fees" aria-pressed="true">Fees</button>
+        <button type="button" data-t="value" aria-pressed="false">Value vs hold</button>
         <button type="button" data-t="price" aria-pressed="false">Price &amp; bands</button>
-        <button type="button" data-t="fees" aria-pressed="false">Fees</button>
+        
         <button type="button" data-t="coins" aria-pressed="false">Coins</button></div>
       <div class="filters" id="hWins" role="group" aria-label="Time window">
         <button type="button" data-w="3600000" aria-pressed="false">1H</button>
@@ -347,13 +366,13 @@ code{font-family:var(--mono);font-size:11px;word-break:break-all;color:var(--mut
   </section>
 
   <footer>
-    <div>Pool hook: <code id="aHook"></code></div>
-    <div>Pool id: <code id="aPool"></code></div>
-    <div>Big pool it follows: <code id="aRef"></code></div>
+    <details class="card settings"><summary><h2 style="display:inline">Pool settings and addresses</h2> <span class="dim">click to open</span></summary><div id="setKv" style="margin-top:12px"></div></details>
+    <div hidden><code id="aHook"></code><code id="aPool"></code><code id="aRef"></code></div>
     <div id="aMeRow" hidden>Owner wallet: <code id="aMe"></code></div>
     <div>Everything is read live from the Arc chain (Uniswap's PoolManager and the hook). Values use the big pool's price. Rates marked EST are guesses from a short sample, not promises. Animations only show that a number changed; the number shown is always the exact figure.</div>
   </footer>
 </div>
+<div id="tipG" hidden></div>
 <script>
 "use strict";
 const CFG={
@@ -421,7 +440,7 @@ function slot0(word){const w=BigInt(word);const sp=Number(w&((1n<<160n)-1n))/2**
 function amounts(L,lo,hi,sqrtP){const a=1.0001**(lo/2),b=1.0001**(hi/2),s=Math.min(Math.max(sqrtP,a),b);return {x:L*(1/s-1/b)/CFG.dec,y:L*(s-a)/CFG.dec}}
 
 // ---------- event store: scanned once, then only new blocks (kept in this browser) ----------
-const KEY="xtenpool:"+CFG.hook.toLowerCase()+":v4";
+const KEY="xtenpool:"+CFG.hook.toLowerCase()+":v4b";
 let S={to:CFG.startBlock-1,swaps:[],recs:[],feeds:[],xin:[],xout:[],times:{},prices:{}};
 try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s&&s.to>=CFG.startBlock-1&&Array.isArray(s.swaps))S=s}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -446,7 +465,7 @@ async function scan(){
       const [sw,rc,xi,xo]=res;
       const mgr=pad(CFG.manager).toLowerCase();
       for(const l of sw){const w=words(l.data),o=ord(l);
-        S.swaps.push({...o,a0:Number(toI(w[0]))/CFG.dec,a1:Number(toI(w[1]))/CFG.dec,p:(Number(BigInt("0x"+w[2]))/2**96)**2,fee:Number(BigInt("0x"+w[5]))/1e6})}
+        S.swaps.push({...o,a0:Number(toI(w[0]))/CFG.dec,a1:Number(toI(w[1]))/CFG.dec,p:(Number(BigInt("0x"+w[2]))/2**96)**2,fee:Number(BigInt("0x"+w[5]))/1e6,by:"0x"+l.topics[2].slice(26),liq:BigInt("0x"+w[3]).toString(),tick:Number(toI(w[4]))})}
       for(const l of rc){const w=words(l.data);if(l.topics[0]===T_FED)S.feeds.push({...ord(l),lo:Number(toI(w[1])),hi:Number(toI(w[2])),liq:Number(BigInt("0x"+w[3]))});else S.recs.push({...ord(l),lo:Number(toI(w[1])),hi:Number(toI(w[2]))})}
       const tok=l=>l.address.toLowerCase()===CFG.xten.toLowerCase()?"x":"u";
       for(const l of xi){if(l.topics[1].toLowerCase()===mgr)continue;S.xin.push({...ord(l),k:tok(l),amt:Number(BigInt(l.data))/CFG.dec})}
@@ -474,21 +493,21 @@ let PASTD=null;
 async function loadPast(){
   const out=[];
   for(const v of PAST){
-    const k="xtenpool:past:"+v.hook.toLowerCase()+":2";let c=null;
+    const k="xtenpool:past:"+v.hook.toLowerCase()+":3";let c=null;
     try{c=JSON.parse(localStorage.getItem(k)||"null")}catch(e){}
     if(!c){
       const hk=pad(v.hook),mgr=pad(CFG.manager).toLowerCase();const sw=[],xi=[],xo=[];
       for(let a=v.from;a<=v.to;a+=10000){const b=Math.min(v.to,a+9999);
         const [s1,i1,o1]=await Promise.all([getLogs({address:CFG.manager,topics:[T_SWAP,v.poolId]},a,b),getLogs({address:[CFG.xten,CFG.usdc],topics:[T_XFER,null,hk]},a,b),getLogs({address:[CFG.xten,CFG.usdc],topics:[T_XFER,hk]},a,b)]);
         sw.push(...s1);xi.push(...i1.filter(l=>l.topics[1].toLowerCase()!==mgr));xo.push(...o1.filter(l=>l.topics[2].toLowerCase()!==mgr))}
-      let fees=0,vol=0;
-      for(const l of sw){const w=words(l.data),a0=Number(toI(w[0]))/CFG.dec,a1=Number(toI(w[1]))/CFG.dec,p=(Number(BigInt("0x"+w[2]))/2**96)**2,fee=Number(BigInt("0x"+w[5]))/1e6;const inUsd=a0<0?-a0*p:-a1;fees+=inUsd*fee;vol+=inUsd}
+      let fees=0,vol=0,fX=0,fU=0;
+      for(const l of sw){const w=words(l.data),a0=Number(toI(w[0]))/CFG.dec,a1=Number(toI(w[1]))/CFG.dec,p=(Number(BigInt("0x"+w[2]))/2**96)**2,fee=Number(BigInt("0x"+w[5]))/1e6;const inUsd=a0<0?-a0*p:-a1;fees+=inUsd*fee;vol+=inUsd;if(a0<0)fX+=-a0*fee;else fU+=-a1*fee}
       const m=new Map();const tok=l=>l.address.toLowerCase()===CFG.xten.toLowerCase()?"x":"u";
       for(const [list,dir] of [[xi,1],[xo,-1]])for(const l of list){const key=l.transactionHash+dir;if(!m.has(key))m.set(key,{ver:v.name,tx:l.transactionHash,bn:parseInt(l.blockNumber,16),x:0,u:0,dir});m.get(key)[tok(l)]+=Number(BigInt(l.data))/CFG.dec}
       const flows=[...m.values()];
       const bl=await Promise.all(flows.map(f=>rpc("eth_getBlockByNumber",[hx(f.bn),false])));const pr=await Promise.all(flows.map(f=>ext(CFG.refSlot0,hx(f.bn))));
       flows.forEach((f,i)=>{f.t=parseInt(bl[i].timestamp,16)*1000;f.p=slot0(pr[i]).price});
-      c={flows,fees,vol,n:sw.length};try{localStorage.setItem(k,JSON.stringify(c))}catch(e){}
+      c={flows,fees,vol,n:sw.length,fX,fU};try{localStorage.setItem(k,JSON.stringify(c))}catch(e){}
     }
     out.push(c)}
   PASTD=out;
@@ -575,22 +594,22 @@ async function loadEpochs(){
     S.ep[bn]={bl:i24(r[0]),bu:i24(r[1]),ll:i24(r[2]),lu:i24(r[3]),bL:BigInt(r[4]).toString(),lL:BigInt(r[5]).toString(),idX:Number(BigInt(r[6]))/CFG.dec,idU:Number(BigInt(r[7]))/CFG.dec};
     save()}
 }
-let H=null,hTab="value",hWin=0;
+let H=null,hTab="fees",hWin=0;
 const EMPTY={x:0,y:0};
 function buildHist(now){
   const need=[...new Set([...S.recs,...S.xout].map(e=>e.bn))];
   if(!need.length||need.some(bn=>!S.ep[bn]))return null;
   const ev=[...S.recs.map(e=>({...e,kind:"rec"})),...S.feeds.map(e=>({...e,kind:"feed"})),...D.wds.map(e=>({...e,kind:"wd"})),...D.deps.map(e=>({...e,kind:"dep"})),...D.swaps.map(e=>({...e,kind:"swap"}))];
   ev.sort((a,b)=>cmp(a,b)||(a.kind==="swap"?-1:b.kind==="swap"?1:0));
-  let st=null,inner=null,idle={x:0,y:0},price=null,fx=0,fu=0,hX=0,hU=0,cum=0;const pts=[],eps=[],marks=[];
+  let st=null,inner=null,idle={x:0,y:0},price=null,fx=0,fu=0,hX=0,hU=0,cum=0,cX=0,cU=0;const pts=[],eps=[],marks=[];
   const amt=(L,lo,hi)=>L>0?amounts(L,lo,hi,Math.sqrt(price)):EMPTY;
   const point=t=>{if(!st||price==null)return;
     const B=amt(Number(st.bL),st.bl,st.bu),Lf=amt(Number(st.lL),st.ll,st.lu),I=inner?amt(inner.L,inner.lo,inner.hi):EMPTY;
     const f={x:fx+idle.x,y:fu+idle.y};
-    pts.push({t,price,B,L:Lf,I,f,hX,hU,cum})};
+    pts.push({t,price,B,L:Lf,I,f,hX,hU,cum,cX,cU})};
   for(const e of ev){const t=S.times[e.bn];
     if(e.kind==="dep"){hX+=e.x;hU+=e.u;continue}
-    if(e.kind==="swap"){price=e.p;if(now.sole){if(e.a0<0)fx+=-e.a0*e.fee;else fu+=-e.a1*e.fee}cum+=e.feeUsd;point(t);continue}
+    if(e.kind==="swap"){price=e.p;if(now.sole){if(e.a0<0)fx+=-e.a0*e.fee;else fu+=-e.a1*e.fee}cum+=e.feeUsd;if(e.a0<0)cX+=-e.a0*e.fee;else cU+=-e.a1*e.fee;point(t);continue}
     if(e.kind==="feed"){
       // fees + old inner + idle go into the new inner band; whatever could not be added stays idle in the hook
       const I0=inner?amt(inner.L,inner.lo,inner.hi):EMPTY;const tx=fx+idle.x+I0.x,tu=fu+idle.y+I0.y;
@@ -602,7 +621,7 @@ function buildHist(now){
     const r=S.ep[e.bn];st=e.kind==="wd"?{...r,bL:"0",lL:"0"}:r;inner=null;idle={x:r.idX,y:r.idU};fx=0;fu=0;
     if(e.kind==="rec")marks.push({t,kind:"rec"});eps.push({t,st,inner});point(t)}
   if(!pts.length)return null;
-  pts.push({t:Date.now(),price:now.price,B:now.B,L:now.L,I:now.I,f:{x:now.ufX+now.idX,y:now.ufU+now.idU},hX:now.bx,hU:now.bu,cum:now.fees,now:true,V:now.V});
+  pts.push({t:Date.now(),price:now.price,B:now.B,L:now.L,I:now.I,f:{x:now.ufX+now.idX,y:now.ufU+now.idU},hX:now.bx,hU:now.bu,cum:now.fees,cX,cU,now:true,V:now.V});
   return {pts,eps,marks};
 }
 const tot=p=>({x:p.B.x+p.L.x+p.I.x+p.f.x,y:p.B.y+p.L.y+p.I.y+p.f.y});
@@ -614,7 +633,7 @@ function drawHist(){
   if(before.length)pts=[{...before[before.length-1],t:tStart},...pts];
   if(pts.length<2){el.innerHTML='<div class="empty">Not enough trades in this time window yet.</div>';return}
   const span=Math.max(1,tEnd-tStart),W=1000,HH=240,X=t=>(t-tStart)/span*W;
-  const val=p=>{const c=tot(p);return hTab==="value"?[c.x*p.price+c.y,p.hX*p.price+p.hU]:hTab==="fees"?[p.cum]:hTab==="coins"?[c.x,c.y]:[p.price]};
+  const val=p=>{const c=tot(p);return hTab==="value"?[c.x*p.price+c.y,p.hX*p.price+p.hU]:hTab==="fees"?[p.cX,p.cU]:hTab==="coins"?[c.x,c.y]:[p.price]};
   const rows=pts.map(val);
   // tight y axis around the data (not from zero) so real moves are visible
   const dom=(vals)=>{let lo=Math.min(...vals),hi=Math.max(...vals);if(hTab==="fees")lo=0;const pd=(hi-lo)*.12||Math.abs(hi)*.01||1;return [hTab==="fees"?0:lo-pd,hi+pd]};
@@ -636,8 +655,10 @@ function drawHist(){
       if(e.inner&&e.inner.L>0)svg+=`<rect x="${a.toFixed(1)}" width="${(b-a).toFixed(1)}" y="${Y(tp(e.inner.hi)).toFixed(1)}" height="${(Y(tp(e.inner.lo))-Y(tp(e.inner.hi))).toFixed(1)}" fill="#3ddc97" fill-opacity=".14"/>`});
     svg+=line(stepPath(Y,0),"#ededef",1.5);setTxt("hHead",px(rows[rows.length-1][0])+" USDC per XTEN","hh num");
   }else if(hTab==="fees"){
-    const [lo,hi]=dom(rows.flat());const Y=v=>HH-(v-lo)/(hi-lo)*HH;grid(lo,hi,v=>usd(v,v<10?2:0));
-    svg+=line(stepPath(Y,0),"#3ddc97",2);setTxt("hHead",usd(rows[rows.length-1][0],2)+" earned","hh num up");
+    const [a,b]=dom(rows.map(r=>r[0])),[c,d]=dom(rows.map(r=>r[1]));const YX=v=>HH-(v-a)/(b-a)*HH,YU=v=>HH-(v-c)/(d-c)*HH;
+    grid(a,b,v=>fmt(v,b-a<20?2:0),"gx");for(let i=0;i<=4;i++)labels.push(`<div class="yl r" style="top:${(1-i/4)*100}%">${fmt(c+(d-c)*i/4,d-c<20?2:0)}</div>`);
+    svg+=line(stepPath(YX,0),"#e8c468",2)+line(stepPath(YU,1),"#9fd4e8",2);
+    const f0=rows[0],f1=rows[rows.length-1];setTxt("hHead",`+${fmt(f1[0]-f0[0],2)} XTEN · +${fmt(f1[1]-f0[1],2)} USDC in fees ${hWin?"in this period":"in this pool ("+CUR_NAME+")"}`,"hh num up");
   }else{
     const [a,b]=dom(rows.map(r=>r[0])),[c,d]=dom(rows.map(r=>r[1]));const YX=v=>HH-(v-a)/(b-a)*HH,YU=v=>HH-(v-c)/(d-c)*HH;
     grid(a,b,v=>fmt(v,b-a<20?2:0),"gx");for(let i=0;i<=4;i++)labels.push(`<div class="yl r" style="top:${(1-i/4)*100}%">${fmt(c+(d-c)*i/4,d-c<20?2:0)}</div>`);
@@ -652,7 +673,7 @@ function drawHist(){
   setTxt("hx0",dt(tStart));setTxt("hx1","now");
   const legends={value:'<span><span class="sw" style="background:#e8c468"></span>Your pool</span><span><span class="sw" style="border-top:2px dashed var(--muted);height:0"></span>If you had just held</span><span><span class="sw" style="background:rgba(61,220,151,.5)"></span>Ahead</span><span><span class="sw" style="background:rgba(240,97,109,.5)"></span>Behind</span>',
     price:'<span><span class="sw" style="background:var(--fg)"></span>Pool price</span><span><span class="sw" style="background:rgba(232,196,104,.35)"></span>Main band</span><span><span class="sw" style="background:rgba(61,220,151,.4)"></span>Inner band (fees)</span>',
-    fees:'<span><span class="sw" style="background:var(--ok)"></span>Fees earned (all trades)</span>',
+    fees:'<span><span class="sw" style="background:#e8c468"></span>XTEN fees (left scale)</span><span><span class="sw" style="background:#9fd4e8"></span>USDC fees (right scale)</span>',
     coins:'<span><span class="sw" style="background:#e8c468"></span>XTEN (left scale)</span><span><span class="sw" style="background:#9fd4e8"></span>USDC (right scale)</span>'};
   $("hLegend").innerHTML=legends[hTab]+'<span><span class="sw" style="background:#3ddc97;width:2px;height:8px"></span>Fees fed in</span><span><span class="sw" style="background:#e8c468;width:2px;height:8px"></span>Re-centre</span>';
   const tip=$("hTip");
@@ -762,7 +783,7 @@ $("aMaxX").addEventListener("click",()=>{$("aX").value=W.bx;preview()});$("aMaxU
 const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
 function bump(id,n){const e=$(id);if(RM||!isFinite(n))return;const was=e._n;e._n=n;if(was==null||Math.abs(n-was)<1e-9)return;
   e.classList.remove("flash-up","flash-down");void e.offsetWidth;e.classList.add(n>was?"flash-up":"flash-down")}
-let prevFee=null,prevN=null;
+let prevFee=null,prevN=null,prevFX=null,prevFU=null;
 // last trade line under "Fees earned": stays on screen (no pop-up that fades away)
 function feeDrop(){
   const sw=D.swaps.filter(x=>!D.since||cmp(x,D.since)>=0);const l=sw[sw.length-1];const e=$("lastTrade");
@@ -781,12 +802,17 @@ function drawCompounds(uf,ufX,ufU,sole){
   setTxt("cLast",last?ago(Date.now()-S.times[last.bn])+" ago":"Never");setTxt("cLasts",last?`${usd(last.v,last.v<1?3:2)} of fees put back in`:"");
   setTxt("cWait",usd(uf,3));
   const tb=$("cLog");tb.replaceChildren();
-  const rowC=cells=>{const tr=document.createElement("tr");cells.forEach(c=>{const td=document.createElement("td");if(c instanceof Node)td.appendChild(c);else td.textContent=c;tr.appendChild(td)});tb.appendChild(tr)};
+  const rowC=(cells,c)=>{const tr=document.createElement("tr");cells.forEach(x=>{const td=document.createElement("td");if(x instanceof Node)td.appendChild(x);else td.textContent=x;tr.appendChild(td)});tb.appendChild(tr);
+    const key="c"+c.tx+c.li;tr.className="clk";tr.title="Click for details";tr.onclick=ev=>{if(ev.target.closest("a"))return;openRows.has(key)?openRows.delete(key):openRows.add(key);drawCompounds(uf,ufX,ufU,sole)};
+    if(openRows.has(key)){const L=[["Time",fullT(S.times[c.bn])],["Block",String(c.bn)],["Transaction",short(c.tx),"",c.tx],["Trades since the last compound",String(c.n)],["Fees put back",`${fmt(c.x,6)} XTEN + ${fmt(c.u,6)} USDC`],["Worth at each trade's price",usd(c.v,4),"up"]];
+      if(c.kind==="feed")L.push(["New inner band",`${px(tp(c.lo))} – ${px(tp(c.hi))} (ticks ${c.lo} to ${c.hi})`],["Inner band liquidity",c.liq!=null?Number(c.liq).toExponential(3):"—"],["What happened","The pool collected fees from all bands and put them, plus the old inner band and any idle coins, into a new inner band around the price."]);
+      else L.push(["New main band",`${px(tp(c.lo))} – ${px(tp(c.hi))} (ticks ${c.lo} to ${c.hi})`],["What happened",c.kind==="auto"?"A trade pushed the price past the main band, so the pool took everything out and rebuilt the bands around the new price.":"Your deposit rebuilt all bands around the price, folding in the fees."]);
+      tb.appendChild(detailRow(5,kv(L)))}};
   if(!out.length){const tr=document.createElement("tr");const td=document.createElement("td");td.colSpan=5;td.className="muted";td.textContent=sole?`Nothing compounded yet. ${fmt(ufX,4)} XTEN + ${fmt(ufU,4)} USDC of fees are waiting.`:"Nothing compounded yet.";tr.appendChild(td);tb.appendChild(tr)}
   for(const c of [...out].reverse()){const a=document.createElement("a");a.href=CFG.explorer+"/tx/"+c.tx;a.target="_blank";a.rel="noopener";
     a.textContent=new Date(S.times[c.bn]).toLocaleString(undefined,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
     const w=document.createElement("span");w.className="tag "+(c.kind==="feed"?"t-buy":c.kind==="auto"?"t-rec":"t-dep");w.textContent=(c.kind==="feed"?"Inner band fed":c.kind==="auto"?"Auto re-centre":"Your deposit")+` · ${c.n} trades`;
-    rowC([a,w,fmt(c.x,4),fmt(c.u,4),usd(c.v,3)])}
+    rowC([a,w,fmt(c.x,4),fmt(c.u,4),usd(c.v,3)],c)}
 }
 
 function render(){
@@ -799,7 +825,7 @@ function render(){
 
   // hero
   $("posValue").textContent=usd(V);$("posCoins")._xu={X,U};
-  $("posCoins").textContent=`${fmt(X)} XTEN + ${fmt(U)} USDC`+(uf>0.0005?` · includes ${usd(uf,3)} of fees not yet added to the bands`:"");
+  $("posCoins").textContent=`${fmt(X)} XTEN + ${fmt(U)} USDC`;
   // all versions: net coins you put in (in minus out), valued today, vs the pool now
   const life=s.life||[];let nX=0,nU=0,nUsd=0,lok=!!PASTD;for(const f of life){nX+=f.dir*f.x;nU+=f.dir*f.u;if(f.p==null)lok=false;nUsd+=f.dir*(f.x*(f.p??P)+f.u)}
   const holdNow=nX*P+nU;
@@ -808,7 +834,17 @@ function render(){
   const pn=(id,v,base)=>{const e=$(id);if(!hasBasis){e.textContent="—";e.className="v num";return}e.textContent=usdS(v);if(base){const sm=document.createElement("small");sm.textContent=pct(v/base*100);e.appendChild(sm)}e.className="v num "+(v>=0?"ok":"bad")};
   pn("pnlHold",V-holdNow,holdNow);
   if(lok)pn("pnlUsd",V-nUsd,nUsd);else{$("pnlUsd").textContent="—";$("pnlUsd").className="v num"}
-  $("feesHero").textContent=usd(feesAll,feesAll<1?3:2);setTxt("feesCur",`${usd(D.feeUsd,D.feeUsd<1?3:2)} in this pool (${CUR_NAME})`);
+  $("feesHero").textContent=usd(feesAll,feesAll<1?3:2);
+  // fees counted in coins (what you actually earn): trader sells pay the fee in XTEN, buys in USDC
+  const mySw=D.swaps.filter(x=>!D.since||cmp(x,D.since)>=0);const fc=x=>x.a0<0?[-x.a0*x.fee,0]:[0,-x.a1*x.fee];
+  let fX=(PASTD||[]).reduce((a,c)=>a+(c.fX||0),0),fU=(PASTD||[]).reduce((a,c)=>a+(c.fU||0),0);for(const x of mySw){const [a,b]=fc(x);fX+=a;fU+=b}
+  $("feeBig").textContent=`${fmt(fX,2)} XTEN + ${fmt(fU,2)} USDC`;bump("feeBig",fX*P+fU);
+  const win=ms=>{let a=0,b=0;const t0=Date.now()-ms;for(const x of mySw)if(S.times[x.bn]>=t0){const [p1,p2]=fc(x);a+=p1;b+=p2}return [a,b]};
+  const dtxt=(a,b)=>a+b>0?`+${fmt(a,2)} XTEN · +${fmt(b,2)} USDC`:"no new fees";
+  const setD=(id,a,b)=>{setTxt(id,dtxt(a,b),"num "+(a+b>0?"up":"dim"))};
+  setD("fd1h",...win(3600000));setD("fd24",...win(86400000));
+  if(prevFX!=null){setD("fdRead",Math.max(0,fX-prevFX),Math.max(0,fU-prevFU))}else setTxt("fdRead","first read","num dim");
+  prevFX=fX;prevFU=fU;setTxt("feesCur",`${usd(D.feeUsd,D.feeUsd<1?3:2)} in this pool (${CUR_NAME})`);
   bump("posValue",V);bump("feesHero",feesAll);bump("rNow",s.mine.price);bump("sVol",D.vol);bump("sTrades",D.n);if(hasBasis)bump("pnlHold",V-holdNow);
   feeDrop();
 
@@ -870,6 +906,26 @@ function render(){
   if(s.w){setTxt("wX",fmt(s.w[0]));setTxt("wU",fmt(s.w[1]));setTxt("wV",usd(s.w[0]*P+s.w[1]))}
 
   drawCompounds(uf,ufX,ufU,sole);
+  {const tip=(id,t)=>{$(id).dataset.tip=t};const pc=v=>(v*100).toFixed(2)+"%";
+   tip("posValue",`All coins the pool holds for you, valued at the big pool's price (${px(P)}).\nMain band ${usd(B.x*P+B.y)} + leftover band ${usd(L.x*P+L.y)} + inner band ${usd(I.x*P+I.y)} + idle in hook ${usd(s.idX*P+s.idU,3)} + fees not yet in a band ${usd(uf,3)}.`);
+   tip("pnlHold",`Pool now ${usd(V)} minus what your net coins would be worth if you had just held them: ${fmt(nX)} XTEN × ${px(P)} + ${fmt(nU)} USDC = ${usd(holdNow)}.\nCovers every version (v3 and v4).`);
+   tip("pnlUsd",`Pool now ${usd(V)} minus the dollar value of everything you put in (minus what you took out), each at the price on the day: ${lok?usd(nUsd):"—"}.\nGoes down when XTEN's price falls, even if the pool beats holding.`);
+   tip("feeBig",`Fees you earned, counted in coins: when a trader sells XTEN the 0.30% fee is paid in XTEN, when they buy it is paid in USDC. All versions (v3 + ${CUR_NAME}). These grow your coin counts directly.`);
+   tip("feesHero",`Sum over every trade: coins the trader paid in × the 0.30% fee, valued at that trade's price.\nThis pool (${CUR_NAME}): ${usd(D.feeUsd,4)} from ${D.n} trades. Earlier versions: ${usd(feesAll-D.feeUsd,4)}.\nAssumes you are the only LP in your pool.`);
+   tip("sTrades",`Swaps in this pool (${CUR_NAME}) since it started. Buys = traders bought XTEN; sells = traders sold XTEN.`);
+   tip("sVol",`Dollar size of every trade in this pool (the side the trader paid in).`);
+   tip("sRec",`Times the pool rebuilt its bands because a trade pushed the price past the main band (from the hook's own counter). Your deposits are not counted.`);
+   tip("sAge",`Time since your first deposit into this pool (${CUR_NAME}).`);
+   tip("sDay",`EST: fees in this pool so far ÷ days running. A guess from a short sample.`);
+   tip("sApr",`EST: fees per day × 365 ÷ today's pool value (${usd(V)}). Fees only, not price moves. Reads low right after a deposit.`);
+   tip("rNow",`Your pool's own price (tick ${s.mine.tick}). The big pool is at ${px(P)} (tick ${s.ref.tick}), a gap of ${Math.abs(s.mine.tick-s.ref.tick)} ticks (about ${pc(Math.abs(s.mine.tick-s.ref.tick)/10000)}). The pool only acts when the gap is under ${CFG.maxGap} ticks.`);
+   tip("rMin",`Bottom of the main band (tick ${s.bl}). Below this the main band is all XTEN.`);
+   tip("rMax",`Top of the main band (tick ${s.bu}). Above this the main band is all USDC, and the next trade re-centres.`);
+   tip("cWait",`Fees from trades since the last compound, sitting outside the bands: ${fmt(ufX,6)} XTEN + ${fmt(ufU,6)} USDC.`);
+   const sk=$("setKv");sk.replaceChildren(kv([["Hook (your pool's contract)",short(CFG.hook),"",CFG.hook],["Pool id",short(CFG.poolId),"",CFG.poolId],["Big pool it follows",short(CFG.refPool),"",CFG.refPool],["Uniswap PoolManager",short(CFG.manager),"",CFG.manager],["XTEN token",short(CFG.xten),"",CFG.xten],["USDC token",short(CFG.usdc),"",CFG.usdc],["Owner","your wallet (hidden on this page)"],
+     ["Fee","0.30% of what the trader pays in"],["Tick spacing","60"],["Main band width","±1,800 ticks (about ±18%)"],["Inner band width","±450 ticks, snapped to ±420 (about ±4.2%)"],["Inner band refill","every 30 trades, if near the big pool"],["Max gap to big pool","150 ticks (about 1.5%)"],
+     ["Main band now",`${px(tp(s.bl))} – ${px(tp(s.bu))} · liquidity ${Number(s.bL).toExponential(3)}`],["Leftover band now",s.lL>0n?`${px(tp(s.ll))} – ${px(tp(s.lu))} · liquidity ${Number(s.lL).toExponential(3)}`:"empty"],["Inner band now",s.iL>0n?`${px(tp(s.il))} – ${px(tp(s.iu))} · liquidity ${Number(s.iL).toExponential(3)}`:"empty"],
+     ["Re-centres so far",String(s.rc)],["Started at block",String(CFG.startBlock)],["Data read at block",String(S.to)],["Versions counted in profit",[...PAST.map(v=>v.name),CUR_NAME].join(", ")]]))}
   if(W.owner)preview();
   {const xv=X*P,sh=V>0?xv/V*100:0;$("splitX").style.width=sh.toFixed(1)+"%";setTxt("split",`${sh.toFixed(1)}% XTEN · ${(100-sh).toFixed(1)}% USDC`)}
   H=buildHist({sole,B,L,I,ufX,ufU,idX:s.idX,idU:s.idU,price:s.mine.price,V,bx:s.bx,bu:s.bu$,fees:D.feeUsd});if(H)H.pnl=D.basis.length?V-(s.bx*P+s.bu$):0;drawHist();
@@ -913,7 +969,25 @@ ${grid}<path d="${area}" fill="url(#fg)"/><path d="${d}" fill="none" stroke="#e8
   setTxt("ax0",dt(t0));setTxt("ax1","now");
 }
 
-let seenTx=null;
+let seenTx=null;const openRows=new Set();
+const ROUTERS={"0x87022bd0e20b6ec1a0ec3e8bcb0b04bfbc522650":"Uniswap Universal Router"};
+const fullT=t=>t?new Date(t).toLocaleString(undefined,{year:"numeric",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"}):"—";
+function copyBtn(v){const b=document.createElement("button");b.type="button";b.className="cp";b.textContent="Copy";b.onclick=ev=>{ev.stopPropagation();try{navigator.clipboard.writeText(v);b.textContent="Copied"}catch(e){b.textContent="Can't copy"}setTimeout(()=>b.textContent="Copy",1200)};return b}
+function kv(pairs){const g=document.createElement("div");g.className="kv";for(const [k,v,cls,copy] of pairs){const a=document.createElement("span");a.textContent=k;const b=document.createElement("b");b.textContent=v;if(cls)b.className=cls;if(copy)b.appendChild(copyBtn(copy));g.append(a,b)}return g}
+function detailRow(cols,node){const tr=document.createElement("tr");tr.className="detail";const td=document.createElement("td");td.colSpan=cols;td.appendChild(node);tr.appendChild(td);return tr}
+const short=a=>a?a.slice(0,8)+"…"+a.slice(-6):"—";
+function logDetail(r){const o=r.o,L=[["Time",fullT(r.t)],["Block",String(o.bn)],["Transaction",short(o.tx),"",o.tx]];
+  if(r.k==="trade"){const sell=o.a0<0;
+    L.push(["Direction",sell?"Trader sold XTEN to the pool":"Trader bought XTEN from the pool",sell?"down":"up"],
+      ["Pool received",sell?`${fmt(-o.a0,6)} XTEN`:`${fmt(-o.a1,6)} USDC`],["Pool paid out",sell?`${fmt(o.a1,6)} USDC`:`${fmt(o.a0,6)} XTEN`],
+      ["Price after trade",px(o.p)+" USDC per XTEN"],["Size in dollars",usd(o.size,2)],["Fee rate",(o.fee*100).toFixed(2)+"%"],
+      ["Fee to you",`${fmt((sell?-o.a0:-o.a1)*o.fee,6)} ${sell?"XTEN":"USDC"} (${usd(o.feeUsd,4)})`,"up"],
+      ["Sent through",o.by?(ROUTERS[o.by.toLowerCase()]||short(o.by)):"— (older record)","",o.by||""]);
+    if(o.tick!=null)L.push(["Pool tick after",String(o.tick)]);
+    if(o.liq)L.push(["Active liquidity",Number(o.liq).toExponential(3)])}
+  else if(o.lo!=null)L.push(["New main band",`${px(tp(o.lo))} – ${px(tp(o.hi))} (ticks ${o.lo} to ${o.hi})`]);
+  else L.push(["Coins",`${fmt(o.x,6)} XTEN + ${fmt(o.u,6)} USDC`]);
+  return kv(L.filter(x=>!(x[3]==="")).map(x=>x[3]===""?x.slice(0,3):x))}
 function drawLog(){
   const rows=[];
   for(const s of D.swaps){const sell=s.a0<0;rows.push({k:"trade",o:s,t:S.times[s.bn],tag:sell?["Sold XTEN","t-sell"]:["Bought XTEN","t-buy"],
@@ -927,19 +1001,27 @@ function drawLog(){
   if(!list.length){const tr=document.createElement("tr");const td=document.createElement("td");td.colSpan=5;td.className="muted";td.textContent="Nothing yet.";tr.appendChild(td);tb.appendChild(tr)}
   for(const r of list.slice(0,showN)){
     const tr=document.createElement("tr");const key=r.o.tx+":"+r.o.li+":"+r.k;
-    if(seenTx&&!seenTx.has(key)&&!RM)tr.className="new";
+    if(seenTx&&!seenTx.has(key)&&!RM)tr.className="new";tr.classList.add("clk");tr.title="Click for details";
+    tr.onclick=ev=>{if(ev.target.closest("a"))return;openRows.has(key)?openRows.delete(key):openRows.add(key);drawLog()};
     const t=document.createElement("td");const a=document.createElement("a");a.href=CFG.explorer+"/tx/"+r.o.tx;a.target="_blank";a.rel="noopener";
     a.textContent=new Date(r.t).toLocaleString(undefined,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});a.title="Open on the Arc explorer";t.appendChild(a);
     const w=document.createElement("td");const sp=document.createElement("span");sp.className="tag "+r.tag[1];sp.textContent=r.tag[0];w.appendChild(sp);
     const sz=document.createElement("td");sz.textContent=r.size;sz.className="muted";
     const p=document.createElement("td");p.textContent=r.price;p.className="hide-sm "+(r.k==="trade"?(r.tag[1]==="t-buy"?"up":"down"):"");
     const f=document.createElement("td");f.textContent=r.fee;if(r.k==="trade")f.className="ok";else f.className="muted";
-    tr.append(t,w,sz,p,f);tb.appendChild(tr)}
+    tr.append(t,w,sz,p,f);tb.appendChild(tr);if(openRows.has(key))tb.appendChild(detailRow(5,logDetail(r)))}
   seenTx=new Set(rows.map(r=>r.o.tx+":"+r.o.li+":"+r.k));
   const m=$("more");m.hidden=list.length<=showN;m.textContent=`Show more (${list.length-showN} older)`;
 }
-document.querySelectorAll(".filters button").forEach(b=>b.addEventListener("click",()=>{filter=b.dataset.f;showN=25;document.querySelectorAll(".filters button").forEach(c=>c.setAttribute("aria-pressed",String(c===b)));if(D)drawLog()}));
+document.querySelectorAll("[aria-label='Filter activity'] button").forEach(b=>b.addEventListener("click",()=>{filter=b.dataset.f;showN=25;document.querySelectorAll("[aria-label='Filter activity'] button").forEach(c=>c.setAttribute("aria-pressed",String(c===b)));if(D)drawLog()}));
 $("more").addEventListener("click",()=>{showN+=25;drawLog()});
+
+// ---------- hover / tap explanations ----------
+{const g=$("tipG");let cur=null;
+ const show=(el,x,y)=>{cur=el;g.textContent=el.dataset.tip;g.hidden=false;const w=g.offsetWidth,h=g.offsetHeight;g.style.left=Math.min(innerWidth-w-8,Math.max(8,x+12))+"px";g.style.top=(y+16+h>innerHeight?y-h-12:y+16)+"px"};
+ document.addEventListener("mouseover",e=>{const el=e.target.closest("[data-tip]");if(el)show(el,e.clientX,e.clientY);else if(cur){g.hidden=true;cur=null}});
+ document.addEventListener("mousemove",e=>{if(cur)show(cur,e.clientX,e.clientY)});
+ document.addEventListener("click",e=>{const el=e.target.closest("[data-tip]");if(el&&matchMedia("(hover: none)").matches){if(cur===el){g.hidden=true;cur=null}else show(el,e.clientX,e.clientY)}})}
 
 // ---------- freshness ----------
 function tick(){
