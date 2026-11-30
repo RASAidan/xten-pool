@@ -210,7 +210,7 @@ code{font-family:var(--mono);font-size:11px;word-break:break-all;color:var(--mut
     <div class="right" id="heroRight">
       <div class="prow"><div><div class="lbl">Profit vs just holding</div><div class="s">Same coins kept in your wallet</div></div><div class="v num" id="pnlHold">—</div></div>
       <div class="prow"><div><div class="lbl">Profit in dollars</div><div class="s">vs what your deposits were worth</div></div><div class="v num" id="pnlUsd">—</div></div>
-      <div class="prow" style="position:relative"><div><div class="lbl">Fees earned</div><div class="s">Paid by traders, measured on chain</div></div><div class="v num ok" id="feesHero">—</div></div>
+      <div class="prow" style="position:relative"><div><div class="lbl">Fees earned</div><div class="s">Paid by traders, measured on chain</div><div class="s num" id="lastTrade"></div></div><div class="v num ok" id="feesHero">—</div></div>
     </div>
   </section>
 
@@ -721,11 +721,11 @@ const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
 function bump(id,n){const e=$(id);if(RM||!isFinite(n))return;const was=e._n;e._n=n;if(was==null||Math.abs(n-was)<1e-9)return;
   e.classList.remove("flash-up","flash-down");void e.offsetWidth;e.classList.add(n>was?"flash-up":"flash-down")}
 let prevFee=null,prevN=null;
+// last trade line under "Fees earned": stays on screen (no pop-up that fades away)
 function feeDrop(){
-  if(prevN!=null&&D.n>prevN&&D.feeUsd>prevFee&&!RM){
-    const host=$("feesHero").parentElement;const d=document.createElement("div");d.className="drop num";
-    const add=D.feeUsd-prevFee;d.textContent=`+${usd(add,add<1?4:2)} · ${D.n-prevN} new trade${D.n-prevN===1?"":"s"}`;
-    d.style.top="-6px";host.appendChild(d);setTimeout(()=>d.remove(),1900)}
+  const sw=D.swaps.filter(x=>!D.since||cmp(x,D.since)>=0);const l=sw[sw.length-1];const e=$("lastTrade");
+  if(!l){e.textContent="";return}
+  e.textContent=`Last trade ${ago(Date.now()-S.times[l.bn])} ago · ${l.a0<0?"sell":"buy"} · +${usd(l.feeUsd,4)} fee`;
   prevFee=D.feeUsd;prevN=D.n}
 
 function drawCompounds(uf,ufX,ufU,sole){
