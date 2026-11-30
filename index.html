@@ -134,6 +134,9 @@ tr.new{animation:rowin 1.6s var(--ease)}
 .ylab{position:absolute;left:0;top:0;font:11px var(--mono);color:var(--dim)}
 .empty{display:grid;place-items:center;height:100%;color:var(--muted);font-size:13px;text-align:center}
 
+.tip{position:absolute;z-index:5;min-width:220px;background:#0e0e10;border:1px solid var(--line2);border-radius:10px;padding:10px 12px;font-size:12px;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.tip div{display:flex;justify-content:space-between;gap:14px}.tip div:first-child{color:var(--muted);margin-bottom:4px}.tip b{font-weight:500}
+.chart{touch-action:pan-y}
 footer{font-size:12px;color:var(--dim);display:flex;flex-direction:column;gap:4px;padding-top:8px}
 code{font-family:var(--mono);font-size:11px;word-break:break-all;color:var(--muted)}
 
@@ -192,6 +195,35 @@ code{font-family:var(--mono);font-size:11px;word-break:break-all;color:var(--mut
       <div class="prow"><div><div class="lbl">Profit in dollars</div><div class="s">vs what your deposits were worth</div></div><div class="v num" id="pnlUsd">—</div></div>
       <div class="prow" style="position:relative"><div><div class="lbl">Fees earned</div><div class="s">Paid by traders, measured on chain</div></div><div class="v num ok" id="feesHero">—</div></div>
     </div>
+  </section>
+
+  <!-- history -->
+  <section class="card" id="hWrap" style="position:relative">
+    <div class="head"><h2>Position over time</h2>
+      <div class="filters" id="hModes" role="group" aria-label="Show as">
+        <button type="button" data-m="usd" aria-pressed="true">Value $</button>
+        <button type="button" data-m="xten" aria-pressed="false">XTEN</button>
+        <button type="button" data-m="usdc" aria-pressed="false">USDC</button>
+      </div>
+    </div>
+    <div class="chart" id="hVal"><div class="empty">Reading…</div></div>
+    <div class="legend" style="margin:10px 0 18px">
+      <span><span class="sw" style="background:#e8c468"></span>Main band</span>
+      <span><span class="sw" style="background:rgba(232,169,60,.5)"></span>Leftover band</span>
+      <span><span class="sw" style="background:var(--ok)"></span>Fees waiting</span>
+      <span><span class="sw" style="background:var(--fg);height:2px"></span>Total</span>
+      <span><span class="sw" style="border-top:2px dashed var(--muted);height:0;background:none"></span>If you had just held</span>
+    </div>
+    <div class="lbl" style="margin-bottom:8px">Price and bands</div>
+    <div class="chart" id="hBand" style="height:170px"><div class="empty">Reading…</div></div>
+    <div class="axis"><span id="hx0"></span><span id="hx1"></span></div>
+    <div class="legend" style="margin-top:10px">
+      <span><span class="sw" style="background:rgba(232,196,104,.35);border:1px solid #e8c468;height:8px"></span>Main band range</span>
+      <span><span class="sw" style="background:repeating-linear-gradient(45deg,rgba(232,169,60,.6) 0 2px,transparent 2px 4px);height:8px"></span>Leftover band range</span>
+      <span><span class="sw" style="background:var(--fg);height:2px"></span>Pool price</span>
+    </div>
+    <div class="tip num" id="hTip" hidden></div>
+    <p class="note">Hover or tap for the exact numbers at any moment. Each point is worked out from the pool's own trades with the same formulas as the top of the page. Past points use the pool's price at each trade; the last point is "now" and matches the numbers at the top exactly (big pool price). Band settings are read from the chain at each re-centre, deposit or withdrawal. "Fees waiting" assumes you are the only LP, as the rest of the page does.</p>
   </section>
 
   <!-- compounding -->
@@ -441,6 +473,7 @@ function setStatus(text,cls,note){const e=$("status");e.textContent=text;e.class
 async function load(){
   try{
     await scan();
+    try{await loadEpochs()}catch(e){}
     D=derive();
     const reads=[ext(CFG.refSlot0),ext(CFG.mySlot0),ext(addSlot(CFG.mySlot0,3))];
     const g=s=>call(CFG.hook,s);
@@ -459,6 +492,105 @@ async function load(){
   }catch(e){lastErr=e.message||String(e)}
   tick();
 }
+
+// ---------- history charts (display only; uses the same formulas as above) ----------
+const SEL6=["0xfa082743","0x888a9134","0x51e87af7","0x0f35bcac","0x2d4b85b2","0x9cc27c21"];
+// band settings only change when the pool re-ranges (re-centre, deposit, withdrawal); read them once at each of those blocks
+async function loadEpochs(){
+  S.ep=S.ep||{};
+  const bns=[...new Set([...S.recs,...S.xout].map(e=>e.bn))].filter(bn=>!S.ep[bn]);
+  for(const bn of bns){
+    try{const r=await Promise.all(SEL6.map(s=>call(CFG.hook,s,hx(bn))));
+      S.ep[bn]={bl:i24(r[0]),bu:i24(r[1]),ll:i24(r[2]),lu:i24(r[3]),bL:BigInt(r[4]).toString(),lL:BigInt(r[5]).toString()};save()}
+    catch(e){return false}}
+  return true;
+}
+let H=null,hMode="usd";
+function buildHist(now){
+  const folds=[...new Set([...S.recs,...S.xout].map(e=>e.bn))].sort((a,b)=>a-b);
+  if(!folds.length||folds.some(bn=>!S.ep[bn]))return null;
+  const ev=[];
+  for(const r of S.recs)ev.push({...r,kind:"rec"});
+  for(const w of D.wds)ev.push({...w,kind:"wd"});
+  for(const d of D.deps)ev.push({...d,kind:"dep"});
+  for(const s of D.swaps)ev.push({...s,kind:"swap"});
+  ev.sort((a,b)=>cmp(a,b)||(a.kind==="swap"?-1:1));
+  let ep=null,price=null,fx=0,fu=0,hx0=0,hu0=0;const pts=[],eps=[];
+  const point=(t)=>{if(!ep||price==null)return;const sp=Math.sqrt(price);
+    const B=amounts(Number(ep.bL),ep.bl,ep.bu,sp),L=amounts(Number(ep.lL),ep.ll,ep.lu,sp);
+    const f={x:now.sole?fx:0,y:now.sole?fu:0};
+    pts.push({t,price,B,L,f,hold:hx0*price+hu0,hx:hx0,hu:hu0})};
+  for(const e of ev){const t=S.times[e.bn];
+    if(e.kind==="dep"){hx0+=e.x;hu0+=e.u;continue}
+    if(e.kind==="wd"){hx0=0;hu0=0}
+    if(e.kind==="swap"){price=e.p;if(e.a0<0)fx+=-e.a0*e.fee;else fu+=-e.a1*e.fee;point(t);continue}
+    // re-range (rec) or withdrawal: fees folded, new band settings from that block
+    fx=0;fu=0;const st=S.ep[e.bn];
+    if(price==null&&S.prices[e.bn]!=null)price=S.prices[e.bn]; // start: the pool opens at the big pool's price
+    ep=e.kind==="wd"?{bl:0,bu:0,ll:0,lu:0,bL:"0",lL:"0"}:st;
+    if(e.kind==="wd"&&st)ep={...st,bL:"0",lL:"0"};
+    eps.push({t,ep});point(t)}
+  // last point = exactly the numbers in the header (current state, big pool price)
+  pts.push({t:Date.now(),price:now.price,B:now.B,L:now.L,f:{x:now.ufX,y:now.ufU},hold:now.hold,hx:now.bx,hu:now.bu,now:true,P:now.P});
+  return {pts,eps};
+}
+function drawHist(){
+  const el=$("hVal"),bw=$("hBand");
+  if(!H||H.pts.length<2){const m='<div class="empty">Reading the pool history…</div>';el.innerHTML=m;bw.innerHTML=m;return}
+  const pts=H.pts,t0=pts[0].t,t1=pts[pts.length-1].t,span=Math.max(1,t1-t0);
+  const W=1000,HH=220,X=t=>((t-t0)/span*W);
+  // value / coin series per band
+  const val=p=>{const P=p.now?p.P:p.price;
+    if(hMode==="xten")return [p.B.x,p.L.x,p.f.x,p.hx];
+    if(hMode==="usdc")return [p.B.y,p.L.y,p.f.y,p.hu];
+    return [p.B.x*P+p.B.y,p.L.x*P+p.L.y,p.f.x*P+p.f.y,p.hold]};
+  const rows=pts.map(val);
+  let vMax=0;for(const r of rows)vMax=Math.max(vMax,r[0]+r[1]+r[2],r[3]);vMax=vMax*1.08||1;
+  const Y=v=>HH-(v/vMax*HH);
+  const step=(get)=>{let d="",prev=null;pts.forEach((p,i)=>{const x=X(p.t).toFixed(1),y=Y(get(rows[i])).toFixed(1);d+=i?` L${x} ${prev} L${x} ${y}`:`M${x} ${y}`;prev=y});return d+` L${W} ${prev}`};
+  const area=(top,bot)=>{let up="",dn=[];let pt=null,pb=null;pts.forEach((p,i)=>{const x=X(p.t).toFixed(1),yt=Y(top(rows[i])).toFixed(1),yb=Y(bot(rows[i])).toFixed(1);
+      up+=i?` L${x} ${pt} L${x} ${yt}`:`M${x} ${yt}`;dn.unshift(i?`L${x} ${yb} L${x} ${pb}`:`L${x} ${yb}`);pt=yt;pb=yb});
+    return up+` L${W} ${pt} L${W} ${pb} `+dn.join(" ")+" Z"};
+  const s1=r=>r[0],s2=r=>r[0]+r[1],s3=r=>r[0]+r[1]+r[2],z=()=>0;
+  const grid=[1,2,3].map(i=>`<line x1="0" x2="${W}" y1="${HH*i/4}" y2="${HH*i/4}" stroke="#222226" vector-effect="non-scaling-stroke"/>`).join("");
+  const unit=hMode==="usd"?v=>usd(v):hMode==="xten"?v=>fmt(v)+" XTEN":v=>fmt(v)+" USDC";
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${HH}" preserveAspectRatio="none" role="img" aria-label="Position over time, stacked by band">${grid}
+<path d="${area(s1,z)}" fill="#e8c468" fill-opacity=".55"/>
+<path d="${area(s2,s1)}" fill="#e8a93c" fill-opacity=".28"/>
+<path d="${area(s3,s2)}" fill="#3ddc97" fill-opacity=".75"/>
+<path d="${step(s3)}" fill="none" stroke="#ededef" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+<path d="${step(r=>r[3])}" fill="none" stroke="#8b8b94" stroke-width="1.5" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>
+<line id="hCur" x1="0" x2="0" y1="0" y2="${HH}" stroke="#5c5c66" vector-effect="non-scaling-stroke" visibility="hidden"/></svg><div class="ylab num">${unit(vMax)}</div>`;
+  // price + bands over time
+  let lo=Infinity,hi=0;for(const p of pts){lo=Math.min(lo,p.price);hi=Math.max(hi,p.price)}
+  for(const e of H.eps){if(e.ep.bL!=="0"){lo=Math.min(lo,tp(e.ep.bl));hi=Math.max(hi,tp(e.ep.bu))}if(e.ep.lL!=="0"){lo=Math.min(lo,tp(e.ep.ll));hi=Math.max(hi,tp(e.ep.lu))}}
+  const pad=(hi-lo)*.06;lo-=pad;hi+=pad;const YP=v=>HH-((v-lo)/(hi-lo)*HH);
+  let rects="";H.eps.forEach((e,i)=>{const xa=X(e.t),xb=i+1<H.eps.length?X(H.eps[i+1].t):W,w=Math.max(.5,xb-xa);
+    if(e.ep.bL!=="0")rects+=`<rect x="${xa.toFixed(1)}" width="${w.toFixed(1)}" y="${YP(tp(e.ep.bu)).toFixed(1)}" height="${(YP(tp(e.ep.bl))-YP(tp(e.ep.bu))).toFixed(1)}" fill="#e8c468" fill-opacity=".16"/><line x1="${xa.toFixed(1)}" x2="${(xa+w).toFixed(1)}" y1="${YP(tp(e.ep.bu)).toFixed(1)}" y2="${YP(tp(e.ep.bu)).toFixed(1)}" stroke="#e8c468" stroke-opacity=".7" vector-effect="non-scaling-stroke"/><line x1="${xa.toFixed(1)}" x2="${(xa+w).toFixed(1)}" y1="${YP(tp(e.ep.bl)).toFixed(1)}" y2="${YP(tp(e.ep.bl)).toFixed(1)}" stroke="#e8c468" stroke-opacity=".7" vector-effect="non-scaling-stroke"/>`;
+    if(e.ep.lL!=="0")rects+=`<rect x="${xa.toFixed(1)}" width="${w.toFixed(1)}" y="${YP(tp(e.ep.lu)).toFixed(1)}" height="${(YP(tp(e.ep.ll))-YP(tp(e.ep.lu))).toFixed(1)}" fill="url(#hatch)"/>`});
+  let pl="",pv=null;pts.forEach((p,i)=>{const x=X(p.t).toFixed(1),y=YP(p.price).toFixed(1);pl+=i?` L${x} ${pv} L${x} ${y}`:`M${x} ${y}`;pv=y});
+  bw.innerHTML=`<svg viewBox="0 0 ${W} ${HH}" preserveAspectRatio="none" role="img" aria-label="Pool price over time with the main and leftover bands">
+<defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#e8a93c" fill-opacity=".07"/><line x1="0" y1="0" x2="0" y2="8" stroke="#e8a93c" stroke-opacity=".45" stroke-width="2"/></pattern></defs>
+${rects}<path d="${pl}" fill="none" stroke="#ededef" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+<line id="hCur2" x1="0" x2="0" y1="0" y2="${HH}" stroke="#5c5c66" vector-effect="non-scaling-stroke" visibility="hidden"/></svg><div class="ylab num">${px(hi)}</div><div class="ylab num" style="top:auto;bottom:0">${px(lo)}</div>`;
+  const dt=t=>new Date(t).toLocaleString(undefined,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
+  setTxt("hx0",dt(t0));setTxt("hx1","now");
+  // hover read-out
+  const tip=$("hTip");
+  const move=ev=>{const host=ev.currentTarget,rc=host.getBoundingClientRect();const fx=(ev.clientX-rc.left)/rc.width;const t=t0+fx*span;
+    let i=0;for(let k=0;k<pts.length;k++)if(pts[k].t<=t)i=k;const p=pts[i],r=rows[i];
+    for(const id of ["hCur","hCur2"]){const l=$(id);if(l){l.setAttribute("x1",X(p.t));l.setAttribute("x2",X(p.t));l.setAttribute("visibility","visible")}}
+    const P=p.now?p.P:p.price,tot=r[0]+r[1]+r[2];
+    tip.hidden=false;tip.replaceChildren();
+    const line=(k,v,c)=>{const d=document.createElement("div");const a=document.createElement("span");a.textContent=k;const b=document.createElement("b");b.textContent=v;if(c)b.className=c;d.append(a,b);tip.appendChild(d)};
+    line(p.now?"Now":dt(p.t),"");line("Price",px(P));line("Main band",unit(r[0]));line("Leftover band",unit(r[1]));line("Fees waiting",unit(r[2]));line("Total",unit(tot));line("If held",unit(r[3]));
+    if(hMode==="usd")line("vs holding",usdS(tot-r[3]),tot-r[3]>=0?"up":"down");
+    line("Coins",`${fmt(p.B.x+p.L.x+p.f.x)} XTEN + ${fmt(p.B.y+p.L.y+p.f.y)} USDC`);
+    const wr=$("hWrap").getBoundingClientRect();tip.style.left=Math.min(wr.width-tip.offsetWidth-4,Math.max(4,ev.clientX-wr.left+14))+"px";tip.style.top=(ev.clientY-wr.top+14)+"px"};
+  const leave=()=>{tip.hidden=true;for(const id of ["hCur","hCur2"]){const l=$(id);if(l)l.setAttribute("visibility","hidden")}};
+  for(const h of [el,bw]){h.onmousemove=move;h.onmouseleave=leave}
+}
+document.querySelectorAll("#hModes button").forEach(b=>b.addEventListener("click",()=>{hMode=b.dataset.m;document.querySelectorAll("#hModes button").forEach(c=>c.setAttribute("aria-pressed",String(c===b)));drawHist()}));
 
 // ---------- feedback (visual only: never changes a number) ----------
 const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -565,6 +697,7 @@ function render(){
   if(s.w){setTxt("wX",fmt(s.w[0]));setTxt("wU",fmt(s.w[1]));setTxt("wV",usd(s.w[0]*P+s.w[1]))}
 
   drawCompounds(uf,ufX,ufU,sole);
+  H=buildHist({sole,B,L,ufX,ufU,price:s.mine.price,P,hold:holdNow,bx:s.bx,bu:s.bu$});drawHist();
   const nb=D.swaps.filter(x=>(!D.since||cmp(x,D.since)>=0)&&x.a0>0).length;{const e=$("sSplit");e.replaceChildren();const g=document.createElement("span");g.className="up";g.textContent=nb+" buys";const r=document.createElement("span");r.className="down";r.textContent=(D.n-nb)+" sells";e.append(g," · ",r)}
   drawFees(t0);
   drawLog();
