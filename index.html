@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XTEN Auto Pool</title>
+<style>
+/* layout: one column of cards, live numbers from the Arc chain */
+:root{--bg:#f6f7f9;--panel:#fff;--fg:#14181f;--muted:#5d6675;--line:#dde1e7;--accent:#2f5bd3;--ok:#1d7a46;--bad:#b3261e;--warn:#9a6700;
+--display:"Space Grotesk",system-ui,sans-serif;--body:Inter,system-ui,sans-serif;--mono:ui-monospace,Consolas,monospace;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1217;--panel:#171b22;--fg:#e8ebf0;--muted:#98a2b3;--line:#2a303a;--accent:#7d9bff;--ok:#4cc38a;--bad:#ff7b72;--warn:#e3b341;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--body);padding:24px max(16px,env(safe-area-inset-left,0px)) 40px max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+h1{font-family:var(--display);font-size:28px;margin:0}
+h2{font-family:var(--display);font-size:17px;margin:0 0 10px}
+.sub{color:var(--muted);margin:4px 0 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.lbl{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.big{font-family:var(--display);font-size:26px;font-variant-numeric:tabular-nums;margin-top:4px}
+.small{font-size:13px;color:var(--muted)}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;border:1px solid currentColor}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
+th{font-size:12px;color:var(--muted);font-weight:600}
+.tw{overflow-x:auto}
+.banner{border-radius:10px;padding:12px 16px;border:1px solid var(--warn);color:var(--warn);background:var(--panel)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:4px}
+input{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);width:130px}
+button{font:inherit;padding:7px 14px;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+code{font-family:var(--mono);font-size:12px;word-break:break-all}
+svg text{fill:var(--muted);font-size:11px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>XTEN Auto Pool</h1>
+    <p class="sub">Live from the Arc chain. Last read: <b id="when">reading…</b> · refreshes every 30 s · <button id="refresh" type="button">Refresh now</button></p>
+  </header>
+
+  <div class="banner" id="notDeployed" hidden>The pool hook is not deployed yet. Your wallet and the big pool's price are live below; the pool numbers appear once you say go and it's deployed.</div>
+  <div class="banner" id="err" hidden></div>
+
+  <section class="grid">
+    <div class="card"><div class="lbl">Your pool position now</div><div class="big" id="posValue">—</div><div class="small" id="posCoins">—</div></div>
+    <div class="card"><div class="lbl">Profit vs just holding the coins</div><div class="big" id="pnlHold">—</div><div class="small">Includes fees earned, minus range losses</div></div>
+    <div class="card"><div class="lbl">Profit in dollars since start</div><div class="big" id="pnlUsd">—</div><div class="small">vs the USD value you put in</div></div>
+    <div class="card"><div class="lbl">Status</div><div class="big" id="status">—</div><div class="small" id="statusNote">—</div></div>
+  </section>
+
+  <section class="card">
+    <h2>Where the price sits in your bands</h2>
+    <div id="chart" style="min-height:120px"></div>
+    <div class="small" id="prices">—</div>
+  </section>
+
+  <section class="card">
+    <h2>What the pool holds for you</h2>
+    <div class="tw"><table>
+      <thead><tr><th>Piece</th><th>Price band (USDC per XTEN)</th><th>XTEN</th><th>USDC</th><th>Worth (USDC)</th></tr></thead>
+      <tbody id="pieces"><tr><td colspan="5">—</td></tr></tbody>
+    </table></div>
+    <p class="small">Fees are folded into these amounts each time the pool re-centres. Re-centres so far: <b id="recentres">—</b></p>
+  </section>
+
+  <section class="card">
+    <h2>Your wallet</h2>
+    <div class="grid">
+      <div><div class="lbl">XTEN</div><div class="big" id="wX">—</div></div>
+      <div><div class="lbl">USDC</div><div class="big" id="wU">—</div></div>
+      <div><div class="lbl">Wallet worth</div><div class="big" id="wV">—</div></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>What you put in</h2>
+    <p class="small">Used for the profit numbers. Saved in this browser only.</p>
+    <form class="row" id="inForm">
+      <label for="inX">XTEN in<input id="inX" type="number" step="any" value="35"></label>
+      <label for="inU">USDC in<input id="inU" type="number" step="any" value="5"></label>
+      <label for="inP">XTEN price at start<input id="inP" type="number" step="any" value="0.1404"></label>
+      <button type="submit">Save</button>
+    </form>
+  </section>
+
+  <section class="card small">
+    <h2>Addresses</h2>
+    <div>Pool hook (Arc): <code id="aHook"></code></div>
+    <div>Your wallet: <code id="aMe"></code></div>
+    <div>Big pool it follows: <code id="aRef"></code></div>
+    <div>Data: Arc public RPC, read straight from Uniswap's PoolManager and the hook. Prices valued at the big pool's price.</div>
+  </section>
+</div>
+<script>
+const CFG={
+  rpc:"https://rpc.mainnet.arc.io",
+  manager:"0x8366a39CC670B4001A1121B8F6A443A643e40951",
+  hook:"0xaa2c87383dee36f35e00f5b25b69de854eff4040",
+  me:"0x4eA2823EBD8D65e64dFA5C9B7766FC792f2833BA",
+  xten:"0x10DEDcBc9601aeC2A941EDbB4D13FcA7Fc820f38",
+  usdc:"0x3600000000000000000000000000000000000000",
+  refPool:"0x74a865613b93f362d7cc09d338dfce0043ed2af45756e7e5e22eea17f46ed04c",
+  refSlot0:"0x192f1597a15b2c93eab74e28c145c50ac46dfe966653fbe15220cc652bcbb1a8",
+  mySlot0:"0xca1a880c51cec6cbbe640f7b6e28807a84d4624116d2740af255b1c594a9353b",
+  dec:1e6
+};
+const $=id=>document.getElementById(id);
+$("aHook").textContent=CFG.hook;$("aMe").textContent=CFG.me;$("aRef").textContent=CFG.refPool;
+let id=1;
+async function rpc(method,params){const r=await fetch(CFG.rpc,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:id++,method,params})});const j=await r.json();if(j.error)throw new Error(j.error.message);return j.result}
+const call=(to,data)=>rpc("eth_call",[{to,data},"latest"]);
+const pad=a=>a.toLowerCase().replace("0x","").padStart(64,"0");
+const bal=async tok=>Number(BigInt(await call(tok,"0x70a08231"+pad(CFG.me))))/CFG.dec;
+function slot0(word){const w=BigInt(word);const sp=Number(w&((1n<<160n)-1n))/2**96;let t=Number((w>>160n)&0xffffffn);if(t>=2**23)t-=2**24;return {sqrtP:sp,tick:t,price:sp*sp}}
+const i24=h=>{let v=parseInt(h.slice(-6),16);if(v>=2**23)v-=2**24;return v};
+const usd=v=>(v<0?"-":"")+"$"+Math.abs(v).toFixed(2);
+const sgn=(el,v,base)=>{el.textContent=(v>=0?"+":"")+usd(v)+(base?` (${(v/base*100>=0?"+":"")}${(v/base*100).toFixed(1)}%)`:"");el.className="big "+(v>=0?"ok":"bad")};
+function amounts(L,lo,hi,sqrtP){const a=1.0001**(lo/2),b=1.0001**(hi/2),s=Math.min(Math.max(sqrtP,a),b);return {x:L*(1/s-1/b)/CFG.dec,y:L*(s-a)/CFG.dec}}
+function inputs(){let s={};try{s=JSON.parse(localStorage.getItem("xtenPoolIn")||"{}")}catch(e){}return {x:+(s.x??$("inX").value),u:+(s.u??$("inU").value),p:+(s.p??$("inP").value)}}
+try{const s=JSON.parse(localStorage.getItem("xtenPoolIn")||"{}");if(s.x!=null){$("inX").value=s.x;$("inU").value=s.u;$("inP").value=s.p}}catch(e){}
+$("inForm").addEventListener("submit",e=>{e.preventDefault();try{localStorage.setItem("xtenPoolIn",JSON.stringify({x:+$("inX").value,u:+$("inU").value,p:+$("inP").value}))}catch(err){}load()});
+$("refresh").addEventListener("click",load);
+
+function drawChart(price,bands){const el=$("chart");const W=el.clientWidth||600,H=120;
+ const vals=[price,...bands.flatMap(b=>[b.lo,b.hi])];const lo=Math.min(...vals)*0.98,hi=Math.max(...vals)*1.02;const x=v=>12+(v-lo)/(hi-lo)*(W-24);
+ let s=`<svg width="${W}" height="${H}" role="img" aria-label="Price against your bands">`;
+ bands.forEach((b,i)=>{const y=22+i*48;s+=`<rect x="${x(b.lo)}" y="${y}" width="${Math.max(2,x(b.hi)-x(b.lo))}" height="18" rx="4" fill="${i?'var(--warn)':'var(--accent)'}" opacity=".55"></rect><text x="${x(b.lo)}" y="${y-5}">${b.name} ${b.lo.toFixed(4)} – ${b.hi.toFixed(4)}</text>`});
+ s+=`<line x1="${x(price)}" x2="${x(price)}" y1="10" y2="${H-4}" stroke="var(--fg)" stroke-width="2"></line></svg>`;el.innerHTML=s}
+
+async function load(){
+ $("err").hidden=true;
+ try{
+  const [refW,myW,code,wx,wu]=await Promise.all([call(CFG.manager,"0x1e2eaeaf"+CFG.refSlot0.slice(2)),call(CFG.manager,"0x1e2eaeaf"+CFG.mySlot0.slice(2)),rpc("eth_getCode",[CFG.hook,"latest"]),bal(CFG.xten),bal(CFG.usdc)]);
+  const ref=slot0(refW),P=ref.price;
+  $("wX").textContent=wx.toLocaleString(undefined,{maximumFractionDigits:2});$("wU").textContent=wu.toFixed(2);$("wV").textContent=usd(wx*P+wu);
+  const inp=inputs();const holdNow=inp.x*P+inp.u,usdStart=inp.x*inp.p+inp.u;
+  const deployed=code&&code.length>2;$("notDeployed").hidden=deployed;
+  let prices=`Big pool price: ${P.toFixed(5)} USDC per XTEN.`;
+  if(!deployed){$("status").textContent="Not deployed";$("status").className="big warn";$("statusNote").textContent="Say go to deploy";$("prices").textContent=prices;drawChart(P,[]);}
+  else{
+   const mine=slot0(myW);prices+=` Your pool: ${mine.price.toFixed(5)}.`;
+   const g=s=>call(CFG.hook,s);
+   const [bl,bu,ll,lu,bL,lL,rc]=await Promise.all(["0xfa082743","0x888a9134","0x51e87af7","0x0f35bcac","0x2d4b85b2","0x9cc27c21","0x290fc14a"].map(g));
+   const B=amounts(Number(BigInt(bL)),i24(bl),i24(bu),mine.sqrtP),Lm=amounts(Number(BigInt(lL)),i24(ll),i24(lu),mine.sqrtP);
+   const X=B.x+Lm.x,U=B.y+Lm.y,V=X*P+U;
+   $("posValue").textContent=usd(V);$("posCoins").textContent=`${X.toFixed(2)} XTEN + ${U.toFixed(2)} USDC`;
+   sgn($("pnlHold"),V-holdNow,holdNow);sgn($("pnlUsd"),V-usdStart,usdStart);
+   const inR=mine.tick>=i24(bl)&&mine.tick<i24(bu);const near=Math.abs(mine.tick-ref.tick)<=450;
+   $("status").textContent=V===0?"Empty":inR?"In range":"Out of range";$("status").className="big "+(V===0?"warn":inR?"ok":"bad");
+   $("statusNote").textContent=V===0?"No coins in the pool":inR?"Earning fees on every trade":(near?"Next trade re-centres it":"Waiting for price to return near the big pool");
+   $("recentres").textContent=Number(BigInt(rc));
+   const tp=t=>1.0001**t;const bands=[{name:"Main",lo:tp(i24(bl)),hi:tp(i24(bu)),x:B.x,y:B.y},{name:"Leftover",lo:tp(i24(ll)),hi:tp(i24(lu)),x:Lm.x,y:Lm.y}];
+   const tb=$("pieces");tb.replaceChildren();bands.forEach(b=>{const tr=document.createElement("tr");[b.name+" band",`${b.lo.toFixed(4)} – ${b.hi.toFixed(4)}`,b.x.toFixed(2),b.y.toFixed(2),(b.x*P+b.y).toFixed(2)].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td)});tb.appendChild(tr)});
+   $("prices").textContent=prices;drawChart(P,V>0?bands:[]);
+  }
+  $("when").textContent=new Date().toLocaleString();
+ }catch(e){$("err").hidden=false;$("err").textContent="Couldn't read the Arc chain: "+e.message+". Check your internet, then press Refresh now."}
+}
+load();setInterval(load,30000);
+</script>
+</body>
+</html>
