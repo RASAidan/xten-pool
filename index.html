@@ -296,7 +296,7 @@ code{font-family:var(--mono);font-size:11px;word-break:break-all;color:var(--mut
         <thead><tr><th></th><th>XTEN</th><th>USDC</th><th>Worth</th></tr></thead>
         <tbody id="bd"><tr><td colspan="4" class="muted">Reading…</td></tr></tbody>
       </table></div>
-      <p class="note">Every coin that went into or out of each version, read from the chain (v3 from its start on 30 Nov, then v4, then v5). Moving coins from one version to the next shows as "out" then "in", so it cancels. Your v1 and v2 money is inside v3's starting coins; their own fees and losses are not counted here. "If held" values the net coins at today's price.</p>
+      <p class="note">Every coin that went into or out of each version, read from the chain (v3 from its start on 30 Nov, then v4, v5, v6). Moving coins from one version to the next shows as "out" then "in", so it cancels. Your v1 and v2 money is inside v3's starting coins; their own fees and losses are not counted here. "If held" values the net coins at today's price.</p>
     </section>
     <section class="card">
       <div class="head"><h2>LP breakdown</h2><span class="muted num" id="split"></span></div>
@@ -337,7 +337,7 @@ code{font-family:var(--mono);font-size:11px;word-break:break-all;color:var(--mut
       <thead><tr><th>When</th><th>Why</th><th>XTEN added</th><th>USDC added</th><th>Worth then</th></tr></thead>
       <tbody id="cLog"><tr><td colspan="5" class="muted">Reading…</td></tr></tbody>
     </table></div>
-    <p class="note" id="cNote">Fees from trades build up outside the bands. Every 30th trade (if the price is near the big pool) the pool collects them and adds them to the inner band (about ±4% around the price) where it already sits, so it snowballs. If the price has left the inner band, it is moved to the price. A re-centre or deposit rebuilds the main bands but keeps the inner band; only an inner band the price has left behind rejoins the main band. If the inner band is below its 5% floor at a re-centre or deposit, coins are moved over from the main band to top it up (shown as "topped up from main"): your own coins moved, not profit or loss. Each of these is a compound. Amounts are summed from the trade records between compounds, each valued at its trade's price.</p>
+    <p class="note" id="cNote">Fees from trades build up outside the bands. Every 30th trade (if the price is near the big pool) the pool collects them and adds them to the inner band (about ±4% around the price) where it already sits, so it snowballs. If the price has left the inner band, it stays where it is as a resting one-coin order (nothing is parked idle) and moves to the price at the next re-centre. A re-centre or deposit rebuilds the main bands but keeps the inner band; only an inner band the price has left behind rejoins the main band. If the inner band is below its 5% floor at a re-centre or deposit, coins are moved over from the main band to top it up (shown as "topped up from main"): your own coins moved, not profit or loss. Each of these is a compound. Amounts are summed from the trade records between compounds, each valued at its trade's price.</p>
   </section>
 
   <!-- activity -->
@@ -379,14 +379,14 @@ const CFG={
   rpc:"https://rpc.mainnet.arc.io",
   explorer:"https://explorer.arc.io",
   manager:"0x8366a39CC670B4001A1121B8F6A443A643e40951",
-  hook:"0x9081cc23e03c58a6110b22a1321c44b25df80040",
-  poolId:"0x9e0ba21abd1e0a6444feee39469ab07e80f296d2004de72d57dccd74a23e5933",
+  hook:"0x8b3096ff5a6a0d4fad16f0efbab488b148fa8040",
+  poolId:"0x6f1da5d87a3e6a552819ac56fae20852763cc4b6670437904c2185a9b5f63a33",
   xten:"0x10DEDcBc9601aeC2A941EDbB4D13FcA7Fc820f38",
   usdc:"0x3600000000000000000000000000000000000000",
   refPool:"0x74a865613b93f362d7cc09d338dfce0043ed2af45756e7e5e22eea17f46ed04c",
   refSlot0:"0x192f1597a15b2c93eab74e28c145c50ac46dfe966653fbe15220cc652bcbb1a8",
-  mySlot0:"0x953fdd17cd39364c54d5d381b3d2d495775ba949ed26f8d07ec8d4c2704b8b2d",
-  startBlock:33939600,
+  mySlot0:"0xa320481602276e7254ca128a4e18482cff293d1fee4e772ba1b9892763ada4ca",
+  startBlock:33946500,
   maxGap:150,      // ticks: hook only acts when its price is this close to the big pool
   showWallet:false,
   me:"",          // only used when showWallet is true
@@ -443,7 +443,7 @@ function slot0(word){const w=BigInt(word);const sp=Number(w&((1n<<160n)-1n))/2**
 function amounts(L,lo,hi,sqrtP){const a=1.0001**(lo/2),b=1.0001**(hi/2),s=Math.min(Math.max(sqrtP,a),b);return {x:L*(1/s-1/b)/CFG.dec,y:L*(s-a)/CFG.dec}}
 
 // ---------- event store: scanned once, then only new blocks (kept in this browser) ----------
-const KEY="xtenpool:"+CFG.hook.toLowerCase()+":v5";
+const KEY="xtenpool:"+CFG.hook.toLowerCase()+":v6";
 let S={to:CFG.startBlock-1,swaps:[],recs:[],feeds:[],bors:[],xin:[],xout:[],times:{},prices:{}};
 try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s&&s.to>=CFG.startBlock-1&&Array.isArray(s.swaps)){S=s;S.bors=S.bors||[]}}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -490,9 +490,10 @@ async function depPrice(bn){
 // Money moved from one version to the next shows as "out" of the old pool and "in" to the new one, so it cancels.
 const PAST=[
   {name:"v3",hook:"0x06958ef57bf59cd972fd1861c8e8f79be1920040",poolId:"0x38081d75382e308f6c7f6f01f94afc91df2fecc3b94d77a7735002303fa0d49a",from:33896499,to:33930000},
-  {name:"v4",hook:"0xf994dec0cbbb9aa1efc94d9044510a39e38d4040",poolId:"0xc8b877215ebb7c24dc2a1b2a329b637ce586bb9f93114d7e6f277d991ef2c913",from:33926884,to:33940100}
+  {name:"v4",hook:"0xf994dec0cbbb9aa1efc94d9044510a39e38d4040",poolId:"0xc8b877215ebb7c24dc2a1b2a329b637ce586bb9f93114d7e6f277d991ef2c913",from:33926884,to:33940100},
+  {name:"v5",hook:"0x9081cc23e03c58a6110b22a1321c44b25df80040",poolId:"0x9e0ba21abd1e0a6444feee39469ab07e80f296d2004de72d57dccd74a23e5933",from:33939600,to:33946950}
 ];
-const CUR_NAME="v5";
+const CUR_NAME="v6";
 let PASTD=null;
 async function loadPast(){
   const out=[];
