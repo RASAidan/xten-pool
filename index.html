@@ -501,11 +501,13 @@ async function load(){
     await scan();
     try{await loadEpochs()}catch(e){}
     D=derive();
-    const reads=[ext(CFG.refSlot0),ext(CFG.mySlot0),ext(addSlot(CFG.mySlot0,3))];
-    const g=s=>call(CFG.hook,s);
+    // read the pool at the same block the trade/deposit scan ended on, so a deposit landing mid-read can't look like profit
+    const at=hx(S.to);
+    const reads=[ext(CFG.refSlot0,at),ext(CFG.mySlot0,at),ext(addSlot(CFG.mySlot0,3),at)];
+    const g=s=>call(CFG.hook,s,at);
     for(const s of ["0xfa082743","0x888a9134","0x51e87af7","0x0f35bcac","0x2d4b85b2","0x9cc27c21","0x290fc14a","0x086091c0","0x44bab42f","0x5f710232"])reads.push(g(s));
-    {const b=t=>call(t,"0x70a08231"+pad(CFG.hook).slice(2));reads.push(b(CFG.xten),b(CFG.usdc))}
-    if(CFG.showWallet&&CFG.me){const b=t=>call(t,"0x70a08231"+pad(CFG.me).slice(2));reads.push(b(CFG.xten),b(CFG.usdc))}
+    {const b=t=>call(t,"0x70a08231"+pad(CFG.hook).slice(2),at);reads.push(b(CFG.xten),b(CFG.usdc))}
+    if(CFG.showWallet&&CFG.me){const b=t=>call(t,"0x70a08231"+pad(CFG.me).slice(2),at);reads.push(b(CFG.xten),b(CFG.usdc))}
     const r=await Promise.all(reads);
     const ref=slot0(r[0]),mine=slot0(r[1]),poolLiq=BigInt(r[2]);
     const [bl,bu,ll,lu]=[r[3],r[4],r[5],r[6]].map(i24);
@@ -584,7 +586,7 @@ function drawHist(){
     for(let i=0;i<pts.length-1;i++){const a=X(pts[i].t),b=X(pts[i+1].t),y1=Y(rows[i][0]),y2=Y(rows[i][1]);if(b-a<=0)continue;
       svg+=`<rect x="${a.toFixed(2)}" width="${(b-a).toFixed(2)}" y="${Math.min(y1,y2).toFixed(2)}" height="${Math.abs(y1-y2).toFixed(2)}" fill="${rows[i][0]>=rows[i][1]?"#3ddc97":"#f0616d"}" fill-opacity=".22"/>`}
     svg+=line(stepPath(Y,1),"#8b8b94",1.5,"5 4")+line(stepPath(Y,0),"#e8c468",2);
-    const l=rows[rows.length-1],d=l[0]-l[1];setTxt("hHead",`${usdS(d)} vs holding`,"hh num "+(d>=0?"up":"down"));
+    const l=rows[rows.length-1],d=H.pnl;setTxt("hHead",`${usdS(d)} vs holding`,"hh num "+(d>=0?"up":"down"));
   }else if(hTab==="price"){
     let vals=rows.flat();for(const e of H.eps){if(e.st&&e.st.bL!=="0")vals.push(tp(e.st.bl),tp(e.st.bu));if(e.inner)vals.push(tp(e.inner.lo),tp(e.inner.hi))}
     const pv=pts.map(p=>p.price);let lo=Math.min(...pv),hi=Math.max(...pv);for(const e of H.eps){if(e.st&&e.st.bL!=="0"){lo=Math.min(lo,tp(e.st.bl));hi=Math.max(hi,tp(e.st.bu))}}
@@ -710,7 +712,7 @@ async function addGo(){
     if(!await waitTx(h))throw new Error("the deposit transaction failed on chain");
     addMsg("Done. Your coins are in the pool. Numbers update on the next read.","up");$("aX").value="";$("aU").value="";await refreshW();load();
   }catch(e){addMsg("Stopped: "+(e.message||e)+". Nothing else was sent.","down")}
-  finally{go.disabled=false;preview()}
+  finally{go.disabled=false;const m=$("aMsg").textContent,c=$("aMsg").className;preview();addMsg(m,c.replace("note","").trim())}
 }
 $("aConnect").addEventListener("click",connectW);$("aGo").addEventListener("click",addGo);
 for(const id of ["aX","aU"])$(id).addEventListener("input",preview);
@@ -825,7 +827,7 @@ function render(){
   drawCompounds(uf,ufX,ufU,sole);
   if(W.owner)preview();
   {const xv=X*P,sh=V>0?xv/V*100:0;$("splitX").style.width=sh.toFixed(1)+"%";setTxt("split",`${sh.toFixed(1)}% XTEN · ${(100-sh).toFixed(1)}% USDC`)}
-  H=buildHist({sole,B,L,I,ufX,ufU,idX:s.idX,idU:s.idU,price:s.mine.price,V,bx:s.bx,bu:s.bu$,fees:D.feeUsd});drawHist();
+  H=buildHist({sole,B,L,I,ufX,ufU,idX:s.idX,idU:s.idU,price:s.mine.price,V,bx:s.bx,bu:s.bu$,fees:D.feeUsd});if(H)H.pnl=hasBasis?V-holdNow:0;drawHist();
   const nb=D.swaps.filter(x=>(!D.since||cmp(x,D.since)>=0)&&x.a0>0).length;{const e=$("sSplit");e.replaceChildren();const g=document.createElement("span");g.className="up";g.textContent=nb+" buys";const r=document.createElement("span");r.className="down";r.textContent=(D.n-nb)+" sells";e.append(g," · ",r)}
   drawLog();
 }
