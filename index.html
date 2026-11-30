@@ -478,7 +478,7 @@ async function loadPast(){
     try{c=JSON.parse(localStorage.getItem(k)||"null")}catch(e){}
     if(!c){
       const hk=pad(v.hook),mgr=pad(CFG.manager).toLowerCase();const sw=[],xi=[],xo=[];
-      for(let a=v.from;a<=v.to;a+=50000){const b=Math.min(v.to,a+49999);
+      for(let a=v.from;a<=v.to;a+=10000){const b=Math.min(v.to,a+9999);
         const [s1,i1,o1]=await Promise.all([getLogs({address:CFG.manager,topics:[T_SWAP,v.poolId]},a,b),getLogs({address:[CFG.xten,CFG.usdc],topics:[T_XFER,null,hk]},a,b),getLogs({address:[CFG.xten,CFG.usdc],topics:[T_XFER,hk]},a,b)]);
         sw.push(...s1);xi.push(...i1.filter(l=>l.topics[1].toLowerCase()!==mgr));xo.push(...o1.filter(l=>l.topics[2].toLowerCase()!==mgr))}
       let fees=0,vol=0;
