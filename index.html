@@ -154,6 +154,7 @@ button.primary{width:100%;margin-top:10px;padding:10px;background:var(--accent);
 button.primary:disabled{opacity:.4;cursor:not-allowed}
 .note.up{color:var(--ok)}.note.down{color:var(--bad)}
 @media (max-width:620px){.ain{grid-template-columns:1fr}}
+tr.flow{cursor:pointer}tr.flow td{color:var(--muted);font-size:12px}
 footer{font-size:12px;color:var(--dim);display:flex;flex-direction:column;gap:4px;padding-top:8px}
 code{font-family:var(--mono);font-size:11px;word-break:break-all;color:var(--muted)}
 
@@ -208,9 +209,9 @@ code{font-family:var(--mono);font-size:11px;word-break:break-all;color:var(--mut
       <div class="note" id="statusNote"></div>
     </div>
     <div class="right" id="heroRight">
-      <div class="prow"><div><div class="lbl">Profit vs just holding</div><div class="s">Same coins kept in your wallet</div></div><div class="v num" id="pnlHold">—</div></div>
-      <div class="prow"><div><div class="lbl">Profit in dollars</div><div class="s">vs what your deposits were worth</div></div><div class="v num" id="pnlUsd">—</div></div>
-      <div class="prow" style="position:relative"><div><div class="lbl">Fees earned</div><div class="s">Paid by traders, measured on chain</div><div class="s num" id="lastTrade"></div></div><div class="v num ok" id="feesHero">—</div></div>
+      <div class="prow"><div><div class="lbl">Profit vs just holding</div><div class="s">All versions: the coins you put in, kept in your wallet</div></div><div class="v num" id="pnlHold">—</div></div>
+      <div class="prow"><div><div class="lbl">Profit in dollars</div><div class="s">All versions: vs what you put in, at the price then</div></div><div class="v num" id="pnlUsd">—</div></div>
+      <div class="prow" style="position:relative"><div><div class="lbl">Fees earned</div><div class="s">All versions, paid by traders · <span id="feesCur"></span></div><div class="s num" id="lastTrade"></div></div><div class="v num ok" id="feesHero">—</div></div>
     </div>
   </section>
 
@@ -271,12 +272,12 @@ code{font-family:var(--mono);font-size:11px;word-break:break-all;color:var(--mut
   <!-- breakdown + bands -->
   <div class="two">
     <section class="card">
-      <div class="head"><h2>Deposit vs now</h2></div>
+      <div class="head"><h2>Your money in, all versions</h2></div>
       <div class="tw"><table>
         <thead><tr><th></th><th>XTEN</th><th>USDC</th><th>Worth</th></tr></thead>
         <tbody id="bd"><tr><td colspan="4" class="muted">Reading…</td></tr></tbody>
       </table></div>
-      <p class="note">"You put in" uses the price at the moment of each deposit. "If held" values those same coins at today's price.</p>
+      <p class="note">Every coin that went into or out of each version, read from the chain (v3 from its start on 30 Nov, then v4). Moving coins from one version to the next shows as "out" then "in", so it cancels. Your v1 and v2 money is inside v3's starting coins; their own fees and losses are not counted here. "If held" values the net coins at today's price.</p>
     </section>
     <section class="card">
       <div class="head"><h2>LP breakdown</h2><span class="muted num" id="split"></span></div>
@@ -463,6 +464,43 @@ async function depPrice(bn){
   return S.prices[bn];
 }
 
+// ---------- all versions: earlier pools are read once from the chain and kept in this browser ----------
+// Money moved from one version to the next shows as "out" of the old pool and "in" to the new one, so it cancels.
+const PAST=[
+  {name:"v3",hook:"0x06958ef57bf59cd972fd1861c8e8f79be1920040",poolId:"0x38081d75382e308f6c7f6f01f94afc91df2fecc3b94d77a7735002303fa0d49a",from:33896499,to:33926884}
+];
+const CUR_NAME="v4";
+let PASTD=null;
+async function loadPast(){
+  const out=[];
+  for(const v of PAST){
+    const k="xtenpool:past:"+v.hook.toLowerCase()+":1";let c=null;
+    try{c=JSON.parse(localStorage.getItem(k)||"null")}catch(e){}
+    if(!c){
+      const hk=pad(v.hook),mgr=pad(CFG.manager).toLowerCase();const sw=[],xi=[],xo=[];
+      for(let a=v.from;a<=v.to;a+=50000){const b=Math.min(v.to,a+49999);
+        const [s1,i1,o1]=await Promise.all([getLogs({address:CFG.manager,topics:[T_SWAP,v.poolId]},a,b),getLogs({address:[CFG.xten,CFG.usdc],topics:[T_XFER,null,hk]},a,b),getLogs({address:[CFG.xten,CFG.usdc],topics:[T_XFER,hk]},a,b)]);
+        sw.push(...s1);xi.push(...i1.filter(l=>l.topics[1].toLowerCase()!==mgr));xo.push(...o1.filter(l=>l.topics[2].toLowerCase()!==mgr))}
+      let fees=0,vol=0;
+      for(const l of sw){const w=words(l.data),a0=Number(toI(w[0]))/CFG.dec,a1=Number(toI(w[1]))/CFG.dec,p=(Number(BigInt("0x"+w[2]))/2**96)**2,fee=Number(BigInt("0x"+w[5]))/1e6;const inUsd=a0<0?-a0*p:-a1;fees+=inUsd*fee;vol+=inUsd}
+      const m=new Map();const tok=l=>l.address.toLowerCase()===CFG.xten.toLowerCase()?"x":"u";
+      for(const [list,dir] of [[xi,1],[xo,-1]])for(const l of list){const key=l.transactionHash+dir;if(!m.has(key))m.set(key,{ver:v.name,tx:l.transactionHash,bn:parseInt(l.blockNumber,16),x:0,u:0,dir});m.get(key)[tok(l)]+=Number(BigInt(l.data))/CFG.dec}
+      const flows=[...m.values()];
+      const bl=await Promise.all(flows.map(f=>rpc("eth_getBlockByNumber",[hx(f.bn),false])));const pr=await Promise.all(flows.map(f=>ext(CFG.refSlot0,hx(f.bn))));
+      flows.forEach((f,i)=>{f.t=parseInt(bl[i].timestamp,16)*1000;f.p=slot0(pr[i]).price});
+      c={flows,fees,vol,n:sw.length};try{localStorage.setItem(k,JSON.stringify(c))}catch(e){}
+    }
+    out.push(c)}
+  PASTD=out;
+}
+async function lifeFlows(){
+  const cur=[];
+  for(const d of D.deps)cur.push({ver:CUR_NAME,tx:d.tx,bn:d.bn,x:d.x,u:d.u,dir:1});
+  for(const w of D.wds)cur.push({ver:CUR_NAME,tx:w.tx,bn:w.bn,x:w.x,u:w.u,dir:-1});
+  for(const f of cur){f.t=S.times[f.bn];f.p=await depPrice(f.bn)}
+  return [...(PASTD||[]).flatMap(c=>c.flows),...cur].sort((a,b)=>a.bn-b.bn||a.dir-b.dir);
+}
+
 // ---------- derived numbers from events ----------
 const cmp=(a,b)=>a.bn-b.bn||a.li-b.li;
 function derive(){
@@ -500,6 +538,7 @@ async function load(){
   try{
     await scan();
     try{await loadEpochs()}catch(e){}
+    if(!PASTD)try{await loadPast()}catch(e){}
     D=derive();
     // read the pool at the same block the trade/deposit scan ended on, so a deposit landing mid-read can't look like profit
     const at=hx(S.to);
@@ -516,7 +555,8 @@ async function load(){
     // basis: what was put in and what it was worth then
     let bx=0,bu$=0,bv=0,bok=true;
     for(const d of D.basis){const p=await depPrice(d.bn);if(p==null)bok=false;d.p=p;d.v=d.x*(p??ref.price)+d.u;bx+=d.x;bu$+=d.u;bv+=d.v}
-    snap={ref,mine,poolLiq,bl,bu,ll,lu,bL,lL,rc,il,iu,iL,idX,idU,bx,bu$,bv,bok,w:r.length>15?[Number(BigInt(r[15]))/CFG.dec,Number(BigInt(r[16]))/CFG.dec]:null};
+    const life=await lifeFlows();
+    snap={life,ref,mine,poolLiq,bl,bu,ll,lu,bL,lL,rc,il,iu,iL,idX,idU,bx,bu$,bv,bok,w:r.length>15?[Number(BigInt(r[15]))/CFG.dec,Number(BigInt(r[16]))/CFG.dec]:null};
     render();
     lastOk=Date.now();lastErr="";
   }catch(e){lastErr=e.message||String(e)}
@@ -586,7 +626,7 @@ function drawHist(){
     for(let i=0;i<pts.length-1;i++){const a=X(pts[i].t),b=X(pts[i+1].t),y1=Y(rows[i][0]),y2=Y(rows[i][1]);if(b-a<=0)continue;
       svg+=`<rect x="${a.toFixed(2)}" width="${(b-a).toFixed(2)}" y="${Math.min(y1,y2).toFixed(2)}" height="${Math.abs(y1-y2).toFixed(2)}" fill="${rows[i][0]>=rows[i][1]?"#3ddc97":"#f0616d"}" fill-opacity=".22"/>`}
     svg+=line(stepPath(Y,1),"#8b8b94",1.5,"5 4")+line(stepPath(Y,0),"#e8c468",2);
-    const l=rows[rows.length-1],d=H.pnl;setTxt("hHead",`${usdS(d)} vs holding`,"hh num "+(d>=0?"up":"down"));
+    const l=rows[rows.length-1],d=H.pnl;setTxt("hHead",`${usdS(d)} vs holding · this pool (${CUR_NAME})`,"hh num "+(d>=0?"up":"down"));
   }else if(hTab==="price"){
     let vals=rows.flat();for(const e of H.eps){if(e.st&&e.st.bL!=="0")vals.push(tp(e.st.bl),tp(e.st.bu));if(e.inner)vals.push(tp(e.inner.lo),tp(e.inner.hi))}
     const pv=pts.map(p=>p.price);let lo=Math.min(...pv),hi=Math.max(...pv);for(const e of H.eps){if(e.st&&e.st.bL!=="0"){lo=Math.min(lo,tp(e.st.bl));hi=Math.max(hi,tp(e.st.bu))}}
@@ -760,13 +800,16 @@ function render(){
   // hero
   $("posValue").textContent=usd(V);$("posCoins")._xu={X,U};
   $("posCoins").textContent=`${fmt(X)} XTEN + ${fmt(U)} USDC`+(uf>0.0005?` · includes ${usd(uf,3)} of fees not yet added to the bands`:"");
-  const holdNow=s.bx*P+s.bu$;
-  const hasBasis=D.basis.length>0;
+  // all versions: net coins you put in (in minus out), valued today, vs the pool now
+  const life=s.life||[];let nX=0,nU=0,nUsd=0,lok=!!PASTD;for(const f of life){nX+=f.dir*f.x;nU+=f.dir*f.u;if(f.p==null)lok=false;nUsd+=f.dir*(f.x*(f.p??P)+f.u)}
+  const holdNow=nX*P+nU;
+  const hasBasis=life.some(f=>f.dir>0);
+  const feesAll=D.feeUsd+(PASTD||[]).reduce((a,c)=>a+c.fees,0);
   const pn=(id,v,base)=>{const e=$(id);if(!hasBasis){e.textContent="—";e.className="v num";return}e.textContent=usdS(v);if(base){const sm=document.createElement("small");sm.textContent=pct(v/base*100);e.appendChild(sm)}e.className="v num "+(v>=0?"ok":"bad")};
   pn("pnlHold",V-holdNow,holdNow);
-  if(s.bok)pn("pnlUsd",V-s.bv,s.bv);else{$("pnlUsd").textContent="—";$("pnlUsd").className="v num"}
-  $("feesHero").textContent=usd(D.feeUsd,D.feeUsd<1?3:2);
-  bump("posValue",V);bump("feesHero",D.feeUsd);bump("rNow",s.mine.price);bump("sVol",D.vol);bump("sTrades",D.n);if(hasBasis)bump("pnlHold",V-holdNow);
+  if(lok)pn("pnlUsd",V-nUsd,nUsd);else{$("pnlUsd").textContent="—";$("pnlUsd").className="v num"}
+  $("feesHero").textContent=usd(feesAll,feesAll<1?3:2);setTxt("feesCur",`${usd(D.feeUsd,D.feeUsd<1?3:2)} in this pool (${CUR_NAME})`);
+  bump("posValue",V);bump("feesHero",feesAll);bump("rNow",s.mine.price);bump("sVol",D.vol);bump("sTrades",D.n);if(hasBasis)bump("pnlHold",V-holdNow);
   feeDrop();
 
   // status
@@ -800,10 +843,12 @@ function render(){
   const row=(cells,cls)=>{const tr=document.createElement("tr");if(cls)tr.className=cls;cells.forEach(c=>{const td=document.createElement("td");if(c instanceof Node)td.appendChild(c);else td.textContent=c;tr.appendChild(td)});return tr};
   if(!hasBasis)bd.appendChild(row(["Nothing deposited yet","","",""]));
   else{
-    bd.appendChild(row(["You put in",fmt(s.bx),fmt(s.bu$),s.bok?usd(s.bv):"—"]));
-    bd.appendChild(row(["If held (today's price)",fmt(s.bx),fmt(s.bu$),usd(holdNow)]));
+    const dtf=t=>t?new Date(t).toLocaleString(undefined,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"";
+    for(const f of life){const sg=f.dir>0?"":"-";const r=row([`${dtf(f.t)} · ${f.ver} · ${f.dir>0?"in":"out"}`,sg+fmt(f.x),sg+fmt(f.u),f.p!=null?(f.dir>0?"":"-")+usd(f.x*f.p+f.u):"—"]);r.className="flow";r.title="Open on the explorer: "+f.tx;r.onclick=()=>window.open(CFG.explorer+"/tx/"+f.tx,"_blank","noopener");bd.appendChild(r)}
+    bd.appendChild(row(["Net put in (at the price then)",fmt(nX),fmt(nU),lok?usd(nUsd):"—"],"total"));
+    bd.appendChild(row(["If held (today's price)",fmt(nX),fmt(nU),usd(holdNow)]));
     bd.appendChild(row(["In the pool now",fmt(X),fmt(U),usd(V)],"total"));
-    const dx=X-s.bx,du=U-s.bu$;
+    const dx=X-nX,du=U-nU;
     const cr=row(["Change in coins",(dx>=0?"+":"")+fmt(dx),(du>=0?"+":"")+fmt(du),usdS(V-holdNow)]);
     [dx,du,V-holdNow].forEach((v,i)=>cr.children[i+1].className=v>=0?"up":"down");bd.appendChild(cr);
   }
@@ -827,7 +872,7 @@ function render(){
   drawCompounds(uf,ufX,ufU,sole);
   if(W.owner)preview();
   {const xv=X*P,sh=V>0?xv/V*100:0;$("splitX").style.width=sh.toFixed(1)+"%";setTxt("split",`${sh.toFixed(1)}% XTEN · ${(100-sh).toFixed(1)}% USDC`)}
-  H=buildHist({sole,B,L,I,ufX,ufU,idX:s.idX,idU:s.idU,price:s.mine.price,V,bx:s.bx,bu:s.bu$,fees:D.feeUsd});if(H)H.pnl=hasBasis?V-holdNow:0;drawHist();
+  H=buildHist({sole,B,L,I,ufX,ufU,idX:s.idX,idU:s.idU,price:s.mine.price,V,bx:s.bx,bu:s.bu$,fees:D.feeUsd});if(H)H.pnl=D.basis.length?V-(s.bx*P+s.bu$):0;drawHist();
   const nb=D.swaps.filter(x=>(!D.since||cmp(x,D.since)>=0)&&x.a0>0).length;{const e=$("sSplit");e.replaceChildren();const g=document.createElement("span");g.className="up";g.textContent=nb+" buys";const r=document.createElement("span");r.className="down";r.textContent=(D.n-nb)+" sells";e.append(g," · ",r)}
   drawLog();
 }
