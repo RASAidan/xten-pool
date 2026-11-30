@@ -69,6 +69,24 @@ svg text{fill:var(--muted);font-size:11px}
   </section>
 
   <section class="card">
+    <h2>Fees and trades</h2>
+    <div class="grid">
+      <div><div class="lbl">Trades in your pool</div><div class="big" id="nSwaps">—</div></div>
+      <div><div class="lbl">Fees earned (all yours)</div><div class="big" id="fees">—</div></div>
+      <div><div class="lbl">Volume</div><div class="big" id="vol">—</div></div>
+    </div>
+    <p class="small">You are the only liquidity in this pool, so every fee paid by a trade goes to you. Fee = the pool's 0.30% of each trade's input, read from the chain's trade records since the pool started.</p>
+  </section>
+
+  <section class="card">
+    <h2>Activity log</h2>
+    <div class="tw"><table>
+      <thead><tr><th>Time (your clock)</th><th>What happened</th><th>Detail</th><th>Gas (USDC)</th></tr></thead>
+      <tbody id="log"><tr><td colspan="4">Reading…</td></tr></tbody>
+    </table></div>
+  </section>
+
+  <section class="card">
     <h2>Your wallet</h2>
     <div class="grid">
       <div><div class="lbl">XTEN</div><div class="big" id="wX">—</div></div>
@@ -161,7 +179,33 @@ async function load(){
   $("when").textContent=new Date().toLocaleString();
  }catch(e){$("err").hidden=false;$("err").textContent="Couldn't read the Arc chain: "+e.message+". Check your internet, then press Refresh now."}
 }
-load();setInterval(load,30000);
+const START_BLOCK=33886946, ID="0x89e4fc98c7a62743d0719e95952ffd0c28f70e9b1d242543cb6b926823392fd0";
+const T_SWAP="0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f", T_RECENTRE="0xe81c4f64222d6028feac63e712d9055f64e3069ea1675cd5111633f1be0c6aa4";
+const toI=(h)=>{let v=BigInt("0x"+h);if(v>=1n<<255n)v-=1n<<256n;return v};
+const tsCache={};async function blockTime(bn){if(!tsCache[bn]){const b=await rpc("eth_getBlockByNumber",[bn,false]);tsCache[bn]=parseInt(b.timestamp,16)*1000}return tsCache[bn]}
+async function logsFrom(addr,topics){const nb=parseInt(await rpc("eth_blockNumber",[]),16);let out=[];for(let b=START_BLOCK;b<=nb;b+=10000){out=out.concat(await rpc("eth_getLogs",[{address:addr,fromBlock:"0x"+b.toString(16),toBlock:"0x"+Math.min(nb,b+9999).toString(16),topics}]))}return out}
+async function activity(){
+ try{
+  const rows=[];
+  const swaps=await logsFrom(CFG.manager,[T_SWAP,ID]);let fees=0,vol=0;
+  for(const l of swaps){const w=l.data.slice(2).match(/.{64}/g);const a0=Number(toI(w[0]))/CFG.dec,a1=Number(toI(w[1]))/CFG.dec;const sp=Number(BigInt("0x"+w[2]))/2**96,p=sp*sp;const fee=Number(BigInt("0x"+w[5]))/1e6;
+   const inUsd=a1<0?-a1:-a0*p;vol+=inUsd;fees+=inUsd*fee;
+   rows.push({t:await blockTime(l.blockNumber),what:a0<0?"Trade: someone sold XTEN":"Trade: someone bought XTEN",detail:`${Math.abs(a0).toFixed(2)} XTEN for ${Math.abs(a1).toFixed(2)} USDC · fee ${(inUsd*fee).toFixed(4)} USDC`,gas:""})}
+  const rec=await logsFrom(CFG.hook,[T_RECENTRE]);
+  for(const l of rec){const w=l.data.slice(2).match(/.{64}/g);const lo=Number(toI(w[1])),hi=Number(toI(w[2]));rows.push({t:await blockTime(l.blockNumber),what:"Auto re-centre (fees put back in)",detail:`new band ${(1.0001**lo).toFixed(4)} – ${(1.0001**hi).toFixed(4)}`,gas:""})}
+  $("nSwaps").textContent=swaps.length;$("fees").textContent=usd(fees);$("vol").textContent=usd(vol);
+  try{const j=await fetch("https://explorer.arc.io/api/v2/addresses/"+CFG.me+"/transactions").then(r=>r.json());
+   const label={"0x4e59b44847b379578588920ca78fbf26c0b4956c":"Deployed your pool hook",[CFG.hook.toLowerCase()]:"Your pool hook"};
+   for(const t of j.items||[]){if(+t.block_number<START_BLOCK)continue;const to=(t.to?.hash||"").toLowerCase();let what=label[to]||"";
+    if(to===CFG.hook.toLowerCase())what=t.method==="0x8fb4b573"||t.method==="start"?"Started pool, coins in":(t.method||"Pool hook call");
+    if(t.method==="approve")what="Approved "+(to===CFG.xten.toLowerCase()?"XTEN":"USDC")+" for the hook";
+    if(!what)continue;rows.push({t:Date.parse(t.timestamp),what,detail:(t.status==="ok"?"Success":"Failed")+" · "+t.hash.slice(0,12)+"…",gas:(Number(t.fee?.value||0)/1e18).toFixed(4)})}}catch(e){}
+  rows.sort((a,b)=>b.t-a.t);const tb=$("log");tb.replaceChildren();
+  if(!rows.length){const tr=document.createElement("tr");const td=document.createElement("td");td.colSpan=4;td.textContent="Nothing yet";tr.appendChild(td);tb.appendChild(tr)}
+  rows.forEach(r=>{const tr=document.createElement("tr");[new Date(r.t).toLocaleString(),r.what,r.detail,r.gas].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td)});tb.appendChild(tr)});
+ }catch(e){$("log").innerHTML="";const tr=document.createElement("tr");const td=document.createElement("td");td.colSpan=4;td.textContent="Couldn't read activity: "+e.message;tr.appendChild(td);$("log").appendChild(tr)}
+}
+load();activity();setInterval(load,30000);setInterval(activity,120000);
 </script>
 </body>
 </html>
