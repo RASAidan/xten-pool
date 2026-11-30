@@ -68,8 +68,10 @@ h1{font:600 20px/1.2 var(--sans);margin:0;letter-spacing:-.02em}
 /* change feedback: brief colour tint only; the text is always the exact figure */
 .flash-up{animation:fu 1.2s var(--ease)}
 .flash-down{animation:fd 1.2s var(--ease)}
-@keyframes fu{0%{color:var(--ok)}}
-@keyframes fd{0%{color:var(--bad)}}
+@keyframes fu{0%,35%{color:var(--ok);background:rgba(61,220,151,.14)}}
+@keyframes fd{0%,35%{color:var(--bad);background:rgba(240,97,109,.14)}}
+.flash-up,.flash-down{border-radius:6px}
+.up{color:var(--ok)}.down{color:var(--bad)}
 .drop{position:absolute;right:0;top:-4px;font:500 12px var(--mono);color:var(--ok);pointer-events:none;animation:rise 2s var(--ease) forwards;white-space:nowrap}
 @keyframes rise{0%{opacity:0;transform:translateY(6px)}15%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-16px)}}
 
@@ -506,7 +508,7 @@ function render(){
   pn("pnlHold",V-holdNow,holdNow);
   if(s.bok)pn("pnlUsd",V-s.bv,s.bv);else{$("pnlUsd").textContent="—";$("pnlUsd").className="v num"}
   $("feesHero").textContent=usd(D.feeUsd,D.feeUsd<1?3:2);
-  bump("posValue",V);bump("feesHero",D.feeUsd);if(hasBasis)bump("pnlHold",V-holdNow);
+  bump("posValue",V);bump("feesHero",D.feeUsd);bump("rNow",s.mine.price);bump("sVol",D.vol);bump("sTrades",D.n);if(hasBasis)bump("pnlHold",V-holdNow);
   feeDrop();
 
   // status
@@ -530,7 +532,7 @@ function render(){
   // range trio + track
   const mLo=tp(s.bl),mHi=tp(s.bu),lLo=tp(s.ll),lHi=tp(s.lu),now=s.mine.price;
   setTxt("rMin",s.bL>0n?px(mLo):"—");setTxt("rMax",s.bL>0n?px(mHi):"—");setTxt("rNow",px(now));
-  setTxt("rMinPct",s.bL>0n?pct((mLo/now-1)*100)+" from now":"");setTxt("rMaxPct",s.bL>0n?pct((mHi/now-1)*100)+" from now":"");
+  setTxt("rMinPct",s.bL>0n?pct((mLo/now-1)*100)+" from now":"","s num down");setTxt("rMaxPct",s.bL>0n?pct((mHi/now-1)*100)+" from now":"","s num up");
   const nn=$("rNowNote");nn.textContent=inR?"IN RANGE":s.bL===0n?"WAITING":"OUT OF RANGE";nn.className="s "+(inR?"ok":s.bL===0n?"warn":"bad");
   drawTrack({mLo,mHi,lLo,lHi,now,ref:P,mainOn:s.bL>0n,leftOn:s.lL>0n});
   $("rangeNote").textContent=s.bL>0n?`The pool re-centres around the new price when a trade pushes it past the main band (and it is within about 1.5% of the big pool). Big pool price now: ${px(P)}.`:`Big pool price now: ${px(P)}.`;
@@ -544,7 +546,8 @@ function render(){
     bd.appendChild(row(["If held (today's price)",fmt(s.bx),fmt(s.bu$),usd(holdNow)]));
     bd.appendChild(row(["In the pool now",fmt(X),fmt(U),usd(V)],"total"));
     const dx=X-s.bx,du=U-s.bu$;
-    bd.appendChild(row(["Change in coins",(dx>=0?"+":"")+fmt(dx),(du>=0?"+":"")+fmt(du),usdS(V-holdNow)]));
+    const cr=row(["Change in coins",(dx>=0?"+":"")+fmt(dx),(du>=0?"+":"")+fmt(du),usdS(V-holdNow)]);
+    [dx,du,V-holdNow].forEach((v,i)=>cr.children[i+1].className=v>=0?"up":"down");bd.appendChild(cr);
   }
 
   // bands
@@ -562,7 +565,7 @@ function render(){
   if(s.w){setTxt("wX",fmt(s.w[0]));setTxt("wU",fmt(s.w[1]));setTxt("wV",usd(s.w[0]*P+s.w[1]))}
 
   drawCompounds(uf,ufX,ufU,sole);
-  const nb=D.swaps.filter(x=>(!D.since||cmp(x,D.since)>=0)&&x.a0>0).length;setTxt("sSplit",`${nb} buys · ${D.n-nb} sells`);
+  const nb=D.swaps.filter(x=>(!D.since||cmp(x,D.since)>=0)&&x.a0>0).length;{const e=$("sSplit");e.replaceChildren();const g=document.createElement("span");g.className="up";g.textContent=nb+" buys";const r=document.createElement("span");r.className="down";r.textContent=(D.n-nb)+" sells";e.append(g," · ",r)}
   drawFees(t0);
   drawLog();
 }
@@ -621,7 +624,7 @@ function drawLog(){
     a.textContent=new Date(r.t).toLocaleString(undefined,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});a.title="Open on the Arc explorer";t.appendChild(a);
     const w=document.createElement("td");const sp=document.createElement("span");sp.className="tag "+r.tag[1];sp.textContent=r.tag[0];w.appendChild(sp);
     const sz=document.createElement("td");sz.textContent=r.size;sz.className="muted";
-    const p=document.createElement("td");p.textContent=r.price;p.className="hide-sm";
+    const p=document.createElement("td");p.textContent=r.price;p.className="hide-sm "+(r.k==="trade"?(r.tag[1]==="t-buy"?"up":"down"):"");
     const f=document.createElement("td");f.textContent=r.fee;if(r.k==="trade")f.className="ok";else f.className="muted";
     tr.append(t,w,sz,p,f);tb.appendChild(tr)}
   seenTx=new Set(rows.map(r=>r.o.tx+":"+r.o.li+":"+r.k));
