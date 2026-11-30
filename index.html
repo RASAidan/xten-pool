@@ -3,232 +3,564 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>XTEN Auto Pool</title>
 <style>
-/* layout: one column of cards, live numbers from the Arc chain */
-:root{--bg:#f6f7f9;--panel:#fff;--fg:#14181f;--muted:#5d6675;--line:#dde1e7;--accent:#2f5bd3;--ok:#1d7a46;--bad:#b3261e;--warn:#9a6700;
---display:"Space Grotesk",system-ui,sans-serif;--body:Inter,system-ui,sans-serif;--mono:ui-monospace,Consolas,monospace;color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#0f1217;--panel:#171b22;--fg:#e8ebf0;--muted:#98a2b3;--line:#2a303a;--accent:#7d9bff;--ok:#4cc38a;--bad:#ff7b72;--warn:#e3b341;color-scheme:dark}}
+:root{
+  --bg:#0b0d14;--bg2:#10131d;--panel:#161a27;--panel2:#1c2131;--line:#262c3f;
+  --fg:#eef1f8;--muted:#8c94ab;--dim:#5f677e;
+  --accent:#6c8cff;--accent2:#9bb0ff;--ok:#3ccf8e;--bad:#ff6b6b;--warn:#f2b84b;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:Inter,"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--body);padding:24px max(16px,env(safe-area-inset-left,0px)) 40px max(16px,env(safe-area-inset-right,0px))}
-.wrap{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
-h1{font-family:var(--display);font-size:28px;margin:0}
-h2{font-family:var(--display);font-size:17px;margin:0 0 10px}
-.sub{color:var(--muted);margin:4px 0 0}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
-.lbl{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-.big{font-family:var(--display);font-size:26px;font-variant-numeric:tabular-nums;margin-top:4px}
-.small{font-size:13px;color:var(--muted)}
-.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
-.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;border:1px solid currentColor}
+html,body{margin:0;background:var(--bg);color:var(--fg)}
+body{font:14px/1.5 var(--sans);padding:20px 16px 48px;background:radial-gradient(1200px 500px at 15% -10%,#1a2350 0%,transparent 60%),var(--bg)}
+.wrap{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}.dim{color:var(--dim)}.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+a{color:var(--accent2);text-decoration:none}a:hover{text-decoration:underline}
+button{font:inherit;color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* header */
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.title{display:flex;align-items:center;gap:12px;min-width:0}
+.logo{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#3ccf8e);display:grid;place-items:center;font-weight:800;color:#0b0d14;flex:none}
+h1{font-size:24px;margin:0;letter-spacing:-.01em}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.chip{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:2px 8px}
+.live{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dim);display:inline-block;margin-right:6px}
+.dot.on{background:var(--ok);box-shadow:0 0 0 4px rgba(60,207,142,.15)}
+.dot.stale{background:var(--warn);box-shadow:0 0 0 4px rgba(242,184,75,.15)}
+
+.banner{border-radius:12px;padding:12px 16px;border:1px solid var(--warn);color:var(--warn);background:rgba(242,184,75,.07)}
+.banner.badb{border-color:var(--bad);color:var(--bad);background:rgba(255,107,107,.07)}
+
+/* cards */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0}
+.card h2{font-size:16px;margin:0;font-weight:650}
+.head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.note{font-size:12px;color:var(--muted);margin:10px 0 0}
+
+/* hero */
+.hero{display:grid;grid-template-columns:1.2fr 1fr;gap:0;padding:0;overflow:hidden}
+.hero>div{padding:22px}
+.hero .left{background:linear-gradient(160deg,rgba(108,140,255,.16),transparent 70%)}
+.hero .right{border-left:1px solid var(--line);display:flex;flex-direction:column;gap:14px;justify-content:center}
+.bigv{font-size:44px;font-weight:750;letter-spacing:-.02em;line-height:1.1;margin:6px 0 4px}
+.coins{color:var(--muted);font-size:14px}
+.prow{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.prow .v{font-size:22px;font-weight:700}
+.prow .s{font-size:12px;color:var(--muted)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:650;padding:3px 10px;border-radius:99px;border:1px solid currentColor;white-space:nowrap}
+.pill.ok{background:rgba(60,207,142,.1)}.pill.bad{background:rgba(255,107,107,.1)}.pill.warn{background:rgba(242,184,75,.1)}
+
+/* stat strip */
+.strip{display:grid;grid-template-columns:repeat(6,1fr);padding:0}
+.strip>div{padding:14px 16px;border-left:1px solid var(--line);min-width:0}
+.strip>div:first-child{border-left:0}
+.strip .v{font-size:19px;font-weight:700;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.est{font-size:10px;font-weight:700;color:var(--warn);border:1px solid var(--warn);border-radius:4px;padding:0 4px;margin-left:4px;vertical-align:1px}
+
+/* range */
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.trio>div{background:var(--panel2);padding:12px 14px;min-width:0}
+.trio .v{font-size:20px;font-weight:700;margin-top:2px}
+.trio .s{font-size:12px;color:var(--muted)}
+.track{position:relative;height:96px;margin:22px 0 8px}
+.rail{position:absolute;left:0;right:0;top:40px;height:14px;border-radius:7px;background:var(--bg2);border:1px solid var(--line)}
+.band{position:absolute;top:40px;height:14px;border-radius:7px}
+.band.main{background:linear-gradient(90deg,var(--accent),var(--accent2));box-shadow:0 0 18px rgba(108,140,255,.35)}
+.band.left{background:repeating-linear-gradient(45deg,rgba(242,184,75,.75) 0 6px,rgba(242,184,75,.4) 6px 12px)}
+.band.off{opacity:.35}
+.mark{position:absolute;top:24px;height:46px;width:2px;background:var(--fg);transform:translateX(-1px)}
+.mark.ref{background:none;border-left:2px dashed var(--muted);width:0}
+.mlabel{position:absolute;top:0;transform:translateX(-50%);font-size:12px;white-space:nowrap;font-weight:650}
+.mlabel.ref{top:74px;color:var(--muted);font-weight:500}
+.edge{position:absolute;top:58px;transform:translateX(-50%);font-size:11px;color:var(--dim);white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted)}
+.sw{display:inline-block;width:14px;height:8px;border-radius:3px;margin-right:6px;vertical-align:1px}
+
+/* tables */
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.tw{overflow-x:auto;margin:0 -4px}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
-th{font-size:12px;color:var(--muted);font-weight:600}
-.tw{overflow-x:auto}
-.banner{border-radius:10px;padding:12px 16px;border:1px solid var(--warn);color:var(--warn);background:var(--panel)}
-.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
-label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:4px}
-input{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);width:130px}
-button{font:inherit;padding:7px 14px;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
-button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-code{font-family:var(--mono);font-size:12px;word-break:break-all}
-svg text{fill:var(--muted);font-size:11px}
+th,td{text-align:right;padding:9px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+tbody tr:last-child td{border-bottom:0}
+tr.total td{font-weight:700;border-top:1px solid var(--line)}
+.tag{display:inline-block;font-size:11px;font-weight:650;padding:1px 8px;border-radius:5px}
+.t-buy{color:var(--ok);background:rgba(60,207,142,.12)}
+.t-sell{color:var(--bad);background:rgba(255,107,107,.12)}
+.t-rec{color:var(--accent2);background:rgba(108,140,255,.14)}
+.t-dep{color:var(--warn);background:rgba(242,184,75,.12)}
+.filters{display:flex;gap:6px;flex-wrap:wrap}
+.filters button{font-size:12px;padding:4px 10px}
+.filters button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#0b0d14;font-weight:650}
+.more{margin-top:10px;width:100%}
+
+/* chart */
+.chart{position:relative;height:200px}
+.chart svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.axis{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);margin-top:6px}
+.ylab{position:absolute;left:0;top:0;font-size:11px;color:var(--dim)}
+.empty{display:grid;place-items:center;height:100%;color:var(--muted);font-size:13px;text-align:center}
+
+footer{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+code{font-family:var(--mono);font-size:11px;word-break:break-all;color:var(--fg)}
+
+@media (max-width:860px){
+  .strip{grid-template-columns:repeat(3,1fr)}
+  .strip>div:nth-child(4){border-left:0}
+  .strip>div:nth-child(n+4){border-top:1px solid var(--line)}
+  .two{grid-template-columns:1fr}
+}
+@media (max-width:620px){
+  body{padding:14px 16px 40px}
+  .hero{grid-template-columns:1fr}
+  .hero .right{border-left:0;border-top:1px solid var(--line)}
+  .bigv{font-size:36px}
+  .strip{grid-template-columns:repeat(2,1fr)}
+  .strip>div{border-left:0!important;border-top:1px solid var(--line)}
+  .strip>div:nth-child(-n+2){border-top:0}
+  .strip>div:nth-child(even){border-left:1px solid var(--line)!important}
+  .trio .v{font-size:16px}
+  .trio>div{padding:10px}
+  .hide-sm{display:none}
+  th,td{padding:8px 5px}
+}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>XTEN Auto Pool</h1>
-    <p class="sub">Live from the Arc chain. Last read: <b id="when">reading…</b> · refreshes every 30 s · <button id="refresh" type="button">Refresh now</button></p>
+    <div class="title">
+      <div class="logo" aria-hidden="true">X</div>
+      <div>
+        <h1>XTEN / USDC Auto Pool</h1>
+        <div class="chips"><span class="chip">Arc</span><span class="chip">Uniswap v4</span><span class="chip">0.30% fee</span><span class="chip">Auto re-centre</span></div>
+      </div>
+    </div>
+    <div class="live"><span><span class="dot" id="dot"></span><span id="when">Reading the chain…</span></span><button id="refresh" type="button">Refresh</button></div>
   </header>
 
-  <div class="banner" id="notDeployed" hidden>The pool hook is not deployed yet. Your wallet and the big pool's price are live below; the pool numbers appear once you say go and it's deployed.</div>
-  <div class="banner" id="err" hidden></div>
+  <div class="banner" id="stale" hidden></div>
+  <div class="banner badb" id="others" hidden></div>
 
-  <section class="grid">
-    <div class="card"><div class="lbl">Your pool position now</div><div class="big" id="posValue">—</div><div class="small" id="posCoins">—</div></div>
-    <div class="card"><div class="lbl">Profit vs just holding the coins</div><div class="big" id="pnlHold">—</div><div class="small">Includes fees earned, minus range losses</div></div>
-    <div class="card"><div class="lbl">Profit in dollars since start</div><div class="big" id="pnlUsd">—</div><div class="small">vs the USD value you put in</div></div>
-    <div class="card"><div class="lbl">Status</div><div class="big" id="status">—</div><div class="small" id="statusNote">—</div></div>
-  </section>
-
-  <section class="card">
-    <h2>Where the price sits in your bands</h2>
-    <div id="chart" style="min-height:120px"></div>
-    <div class="small" id="prices">—</div>
-  </section>
-
-  <section class="card">
-    <h2>What the pool holds for you</h2>
-    <div class="tw"><table>
-      <thead><tr><th>Piece</th><th>Price band (USDC per XTEN)</th><th>XTEN</th><th>USDC</th><th>Worth (USDC)</th></tr></thead>
-      <tbody id="pieces"><tr><td colspan="5">—</td></tr></tbody>
-    </table></div>
-    <p class="small">Fees are folded into these amounts each time the pool re-centres. Re-centres so far: <b id="recentres">—</b></p>
-  </section>
-
-  <section class="card">
-    <h2>Fees and trades</h2>
-    <div class="grid">
-      <div><div class="lbl">Trades in your pool</div><div class="big" id="nSwaps">—</div></div>
-      <div><div class="lbl">Fees earned (all yours)</div><div class="big" id="fees">—</div></div>
-      <div><div class="lbl">Volume</div><div class="big" id="vol">—</div></div>
+  <!-- hero -->
+  <section class="card hero">
+    <div class="left">
+      <div class="head" style="margin:0"><span class="lbl">Your position now</span><span class="pill" id="status">…</span></div>
+      <div class="bigv num" id="posValue">—</div>
+      <div class="coins num" id="posCoins">—</div>
+      <div class="note" id="statusNote"></div>
     </div>
-    <p class="small">You are the only liquidity in this pool, so every fee paid by a trade goes to you. Fee = the pool's 0.30% of each trade's input, read from the chain's trade records since the pool started.</p>
-  </section>
-
-  <section class="card">
-    <h2>Activity log</h2>
-    <div class="tw"><table>
-      <thead><tr><th>Time (your clock)</th><th>What happened</th><th>Detail</th><th>Gas (USDC)</th></tr></thead>
-      <tbody id="log"><tr><td colspan="4">Reading…</td></tr></tbody>
-    </table></div>
-  </section>
-
-  <section class="card">
-    <h2>Your wallet</h2>
-    <div class="grid">
-      <div><div class="lbl">XTEN</div><div class="big" id="wX">—</div></div>
-      <div><div class="lbl">USDC</div><div class="big" id="wU">—</div></div>
-      <div><div class="lbl">Wallet worth</div><div class="big" id="wV">—</div></div>
+    <div class="right">
+      <div class="prow"><div><div class="lbl">Profit vs just holding</div><div class="s">Same coins kept in your wallet</div></div><div class="v num" id="pnlHold">—</div></div>
+      <div class="prow"><div><div class="lbl">Profit in dollars</div><div class="s">vs what your deposits were worth</div></div><div class="v num" id="pnlUsd">—</div></div>
+      <div class="prow"><div><div class="lbl">Fees earned</div><div class="s">Paid by traders, measured on chain</div></div><div class="v num ok" id="feesHero">—</div></div>
     </div>
   </section>
 
+  <!-- stat strip -->
+  <section class="card strip">
+    <div><div class="lbl">Fee APR<span class="est">EST</span></div><div class="v num" id="sApr">—</div></div>
+    <div><div class="lbl">Fees per day<span class="est">EST</span></div><div class="v num" id="sDay">—</div></div>
+    <div><div class="lbl">Trades</div><div class="v num" id="sTrades">—</div></div>
+    <div><div class="lbl">Volume</div><div class="v num" id="sVol">—</div></div>
+    <div><div class="lbl">Re-centres</div><div class="v num" id="sRec">—</div></div>
+    <div><div class="lbl">Running for</div><div class="v num" id="sAge">—</div></div>
+  </section>
+  <div class="note" id="estNote" style="margin-top:-8px"></div>
+
+  <!-- price range -->
   <section class="card">
-    <h2>What you put in</h2>
-    <p class="small">Read from the chain: every coin your wallet sent to the pool hook. Withdrawing everything resets this to zero.</p>
-    <table><thead><tr><th>When</th><th>XTEN</th><th>USDC</th><th>XTEN price then</th><th>Value then</th></tr></thead><tbody id="deps"><tr><td colspan="5">Reading…</td></tr></tbody></table>
-    <p class="small" id="depTotal"></p>
+    <div class="head"><h2>Price range</h2><span class="muted" style="font-size:12px">USDC per XTEN</span></div>
+    <div class="trio">
+      <div><div class="lbl">Min price</div><div class="v num" id="rMin">—</div><div class="s num" id="rMinPct"></div></div>
+      <div><div class="lbl">Current price</div><div class="v num" id="rNow">—</div><div class="s" id="rNowNote"></div></div>
+      <div><div class="lbl">Max price</div><div class="v num" id="rMax">—</div><div class="s num" id="rMaxPct"></div></div>
+    </div>
+    <div class="track" id="track" aria-label="Where the price sits in your bands"><div class="rail"></div></div>
+    <div class="legend">
+      <span><span class="sw" style="background:var(--accent)"></span>Main band (earns on both sides)</span>
+      <span><span class="sw" style="background:var(--warn)"></span>Leftover band (one coin, waits for price)</span>
+      <span><span class="sw" style="background:var(--fg);width:3px"></span>Your pool's price</span>
+      <span><span class="sw" style="border:1px dashed var(--muted);width:0;height:10px"></span>Big pool's price</span>
+    </div>
+    <p class="note" id="rangeNote"></p>
   </section>
 
-  <section class="card small">
-    <h2>Addresses</h2>
-    <div>Pool hook (Arc): <code id="aHook"></code></div>
-    <div>Your wallet: <code id="aMe"></code></div>
+  <!-- breakdown + bands -->
+  <div class="two">
+    <section class="card">
+      <div class="head"><h2>Deposit vs now</h2></div>
+      <div class="tw"><table>
+        <thead><tr><th></th><th>XTEN</th><th>USDC</th><th>Worth</th></tr></thead>
+        <tbody id="bd"><tr><td colspan="4" class="muted">Reading…</td></tr></tbody>
+      </table></div>
+      <p class="note">"You put in" uses the price at the moment of each deposit. "If held" values those same coins at today's price.</p>
+    </section>
+    <section class="card">
+      <div class="head"><h2>What's in each band</h2></div>
+      <div class="tw"><table>
+        <thead><tr><th>Band</th><th class="hide-sm">Range</th><th>XTEN</th><th>USDC</th><th>Worth</th></tr></thead>
+        <tbody id="pieces"><tr><td colspan="5" class="muted">Reading…</td></tr></tbody>
+      </table></div>
+      <p class="note" id="foldNote">Fees are added into the bands each time the pool re-centres.</p>
+    </section>
+  </div>
+
+  <!-- fees trend -->
+  <section class="card">
+    <div class="head"><h2>Fees earned over time</h2><span class="muted num" id="feeTot"></span></div>
+    <div class="chart" id="feeChart"><div class="empty">Reading…</div></div>
+    <div class="axis"><span id="ax0"></span><span id="ax1"></span></div>
+  </section>
+
+  <!-- activity -->
+  <section class="card">
+    <div class="head"><h2>Pool activity</h2>
+      <div class="filters" role="group" aria-label="Filter activity">
+        <button type="button" data-f="all" aria-pressed="true">All</button>
+        <button type="button" data-f="trade" aria-pressed="false">Trades</button>
+        <button type="button" data-f="pool" aria-pressed="false">Pool events</button>
+      </div>
+    </div>
+    <div class="tw"><table>
+      <thead><tr><th>Time</th><th>What</th><th>Size</th><th class="hide-sm">Price</th><th>Fee to you</th></tr></thead>
+      <tbody id="log"><tr><td colspan="5" class="muted">Reading…</td></tr></tbody>
+    </table></div>
+    <button class="more" id="more" type="button" hidden>Show more</button>
+  </section>
+
+  <section class="card" id="walletCard" hidden>
+    <div class="head"><h2>Your wallet</h2></div>
+    <div class="trio">
+      <div><div class="lbl">XTEN</div><div class="v num" id="wX">—</div></div>
+      <div><div class="lbl">USDC</div><div class="v num" id="wU">—</div></div>
+      <div><div class="lbl">Worth</div><div class="v num" id="wV">—</div></div>
+    </div>
+  </section>
+
+  <footer>
+    <div>Pool hook: <code id="aHook"></code></div>
+    <div>Pool id: <code id="aPool"></code></div>
     <div>Big pool it follows: <code id="aRef"></code></div>
-    <div>Data: Arc public RPC, read straight from Uniswap's PoolManager and the hook. Prices valued at the big pool's price.</div>
-  </section>
+    <div id="aMeRow" hidden>Owner wallet: <code id="aMe"></code></div>
+    <div>Everything is read live from the Arc chain (Uniswap's PoolManager and the hook). Values use the big pool's price. Rates marked EST are guesses from a short sample, not promises.</div>
+  </footer>
 </div>
 <script>
+"use strict";
 const CFG={
   rpc:"https://rpc.mainnet.arc.io",
+  explorer:"https://explorer.arc.io",
   manager:"0x8366a39CC670B4001A1121B8F6A443A643e40951",
   hook:"0x727f29b14762e766ae4ba8277cdc8f60a6610040",
-  me:"0x4eA2823EBD8D65e64dFA5C9B7766FC792f2833BA",
+  poolId:"0x26396827320bdbe7b4b8a4cbca5aaefc964e35a348b884f490951b8190f2cc6e",
   xten:"0x10DEDcBc9601aeC2A941EDbB4D13FcA7Fc820f38",
   usdc:"0x3600000000000000000000000000000000000000",
   refPool:"0x74a865613b93f362d7cc09d338dfce0043ed2af45756e7e5e22eea17f46ed04c",
   refSlot0:"0x192f1597a15b2c93eab74e28c145c50ac46dfe966653fbe15220cc652bcbb1a8",
   mySlot0:"0xb929e6d66131dddb327ed94962c3c460bfe0829cce4a1e237090488425e696c6",
+  startBlock:33893600,
+  showWallet:false,
+  me:"",          // only used when showWallet is true
   dec:1e6
 };
-const $=id=>document.getElementById(id);
-$("aHook").textContent=CFG.hook;$("aMe").textContent=CFG.me;$("aRef").textContent=CFG.refPool;
-let id=1;
-async function rpc(method,params){let last;for(let k=0;k<6;k++){const r=await fetch(CFG.rpc,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:id++,method,params})});const j=await r.json();if(!j.error)return j.result;last=j.error.message;await new Promise(z=>setTimeout(z,800*(k+1)))}throw new Error(last)}
-const call=(to,data)=>rpc("eth_call",[{to,data},"latest"]);
-const pad=a=>a.toLowerCase().replace("0x","").padStart(64,"0");
-const bal=async tok=>Number(BigInt(await call(tok,"0x70a08231"+pad(CFG.me))))/CFG.dec;
-function slot0(word){const w=BigInt(word);const sp=Number(w&((1n<<160n)-1n))/2**96;let t=Number((w>>160n)&0xffffffn);if(t>=2**23)t-=2**24;return {sqrtP:sp,tick:t,price:sp*sp}}
-const i24=h=>{let v=parseInt(h.slice(-6),16);if(v>=2**23)v-=2**24;return v};
-const usd=v=>(v<0?"-":"")+"$"+Math.abs(v).toFixed(2);
-const sgn=(el,v,base)=>{el.textContent=(v>=0?"+":"")+usd(v)+(base?` (${(v/base*100>=0?"+":"")}${(v/base*100).toFixed(1)}%)`:"");el.className="big "+(v>=0?"ok":"bad")};
-function amounts(L,lo,hi,sqrtP){const a=1.0001**(lo/2),b=1.0001**(hi/2),s=Math.min(Math.max(sqrtP,a),b);return {x:L*(1/s-1/b)/CFG.dec,y:L*(s-a)/CFG.dec}}
-$("refresh").addEventListener("click",load);
+const T_SWAP="0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f";
+const T_REC="0xe81c4f64222d6028feac63e712d9055f64e3069ea1675cd5111633f1be0c6aa4";
+const T_XFER="0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+const STALE_MS=75000;
 
-function drawChart(price,bands){const el=$("chart");const W=el.clientWidth||600,H=120;
- const vals=[price,...bands.flatMap(b=>[b.lo,b.hi])];const lo=Math.min(...vals)*0.98,hi=Math.max(...vals)*1.02;const x=v=>12+(v-lo)/(hi-lo)*(W-24);
- let s=`<svg width="${W}" height="${H}" role="img" aria-label="Price against your bands">`;
- bands.forEach((b,i)=>{const y=22+i*48;s+=`<rect x="${x(b.lo)}" y="${y}" width="${Math.max(2,x(b.hi)-x(b.lo))}" height="18" rx="4" fill="${i?'var(--warn)':'var(--accent)'}" opacity=".55"></rect><text x="${x(b.lo)}" y="${y-5}">${b.name} ${b.lo.toFixed(4)} – ${b.hi.toFixed(4)}</text>`});
- s+=`<line x1="${x(price)}" x2="${x(price)}" y1="10" y2="${H-4}" stroke="var(--fg)" stroke-width="2"></line></svg>`;el.innerHTML=s}
+const $=id=>document.getElementById(id);
+const pad=a=>"0x"+a.toLowerCase().replace("0x","").padStart(64,"0");
+const hx=n=>"0x"+n.toString(16);
+const i24=h=>{let v=parseInt(h.slice(-6),16);if(v>=2**23)v-=2**24;return v};
+const toI=h=>{let v=BigInt("0x"+h);if(v>=1n<<255n)v-=1n<<256n;return v};
+const words=d=>d.slice(2).match(/.{64}/g);
+const tp=t=>1.0001**t;
+const fmt=(v,d=2)=>v.toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
+const usd=(v,d=2)=>(v<0?"-$":"$")+fmt(Math.abs(v),d);
+const usdS=v=>(v>=0?"+":"-")+"$"+fmt(Math.abs(v),Math.abs(v)<1?3:2);
+const px=v=>v.toFixed(v<1?5:4);
+const pct=v=>(v>=0?"+":"")+v.toFixed(2)+"%";
+const ago=ms=>{const s=Math.round(ms/1000);if(s<60)return s+"s";const m=Math.round(s/60);if(m<60)return m+"m";const h=ms/3600000;if(h<48)return h.toFixed(1)+"h";return (h/24).toFixed(1)+"d"};
+const setTxt=(id,t,cls)=>{const e=$(id);e.textContent=t;if(cls!==undefined)e.className=cls};
+
+$("aHook").textContent=CFG.hook;$("aPool").textContent=CFG.poolId;$("aRef").textContent=CFG.refPool;
+if(CFG.showWallet&&CFG.me){$("aMeRow").hidden=false;$("aMe").textContent=CFG.me;$("walletCard").hidden=false}
+
+// ---------- RPC ----------
+let rid=1;
+async function rpc(method,params,tries=5){
+  let last="no answer";
+  for(let k=0;k<tries;k++){
+    try{
+      const r=await fetch(CFG.rpc,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:rid++,method,params})});
+      const j=await r.json();
+      if(!j.error)return j.result;
+      last=j.error.message||"RPC error";
+    }catch(e){last=e.message}
+    await new Promise(z=>setTimeout(z,600*(k+1)));
+  }
+  throw new Error(last);
+}
+const call=(to,data,tag="latest")=>rpc("eth_call",[{to,data},tag]);
+const ext=(slot,tag)=>call(CFG.manager,"0x1e2eaeaf"+slot.slice(2),tag);
+const addSlot=(slot,n)=>pad((BigInt(slot)+BigInt(n)).toString(16));
+function slot0(word){const w=BigInt(word);const sp=Number(w&((1n<<160n)-1n))/2**96;let t=Number((w>>160n)&0xffffffn);if(t>=2**23)t-=2**24;return {sqrtP:sp,tick:t,price:sp*sp}}
+function amounts(L,lo,hi,sqrtP){const a=1.0001**(lo/2),b=1.0001**(hi/2),s=Math.min(Math.max(sqrtP,a),b);return {x:L*(1/s-1/b)/CFG.dec,y:L*(s-a)/CFG.dec}}
+
+// ---------- event store: scanned once, then only new blocks (kept in this browser) ----------
+const KEY="xtenpool:"+CFG.hook.toLowerCase()+":v3";
+let S={to:CFG.startBlock-1,swaps:[],recs:[],xin:[],xout:[],times:{},prices:{}};
+try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s&&s.to>=CFG.startBlock-1&&Array.isArray(s.swaps))S=s}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+let chunk=50000,scanning=false;
+const ord=l=>({bn:parseInt(l.blockNumber,16),li:parseInt(l.logIndex,16),tx:l.transactionHash});
+async function getLogs(f,a,b){return rpc("eth_getLogs",[{...f,fromBlock:hx(a),toBlock:hx(b)}],2)}
+async function scan(){
+  if(scanning)return;scanning=true;
+  try{
+    const head=parseInt(await rpc("eth_blockNumber",[]),16);
+    const hk=pad(CFG.hook);
+    while(S.to<head){
+      const a=S.to+1,b=Math.min(head,a+chunk-1);
+      let res;
+      try{
+        res=await Promise.all([
+          getLogs({address:CFG.manager,topics:[T_SWAP,CFG.poolId]},a,b),
+          getLogs({address:CFG.hook,topics:[T_REC]},a,b),
+          getLogs({address:[CFG.xten,CFG.usdc],topics:[T_XFER,null,hk]},a,b),
+          getLogs({address:[CFG.xten,CFG.usdc],topics:[T_XFER,hk]},a,b)]);
+      }catch(e){if(chunk>2000){chunk=Math.floor(chunk/2);continue}throw e}
+      const [sw,rc,xi,xo]=res;
+      const mgr=pad(CFG.manager).toLowerCase();
+      for(const l of sw){const w=words(l.data),o=ord(l);
+        S.swaps.push({...o,a0:Number(toI(w[0]))/CFG.dec,a1:Number(toI(w[1]))/CFG.dec,p:(Number(BigInt("0x"+w[2]))/2**96)**2,fee:Number(BigInt("0x"+w[5]))/1e6})}
+      for(const l of rc){const w=words(l.data);S.recs.push({...ord(l),lo:Number(toI(w[1])),hi:Number(toI(w[2]))})}
+      const tok=l=>l.address.toLowerCase()===CFG.xten.toLowerCase()?"x":"u";
+      for(const l of xi){if(l.topics[1].toLowerCase()===mgr)continue;S.xin.push({...ord(l),k:tok(l),amt:Number(BigInt(l.data))/CFG.dec})}
+      for(const l of xo){if(l.topics[2].toLowerCase()===mgr)continue;S.xout.push({...ord(l),k:tok(l),amt:Number(BigInt(l.data))/CFG.dec})}
+      S.to=b;
+      if(chunk<50000)chunk=Math.min(50000,chunk*2);
+    }
+    const need=new Set([...S.swaps,...S.recs,...S.xin,...S.xout].map(e=>e.bn).filter(bn=>!S.times[bn]));
+    for(const bn of need){const blk=await rpc("eth_getBlockByNumber",[hx(bn),false]);S.times[bn]=parseInt(blk.timestamp,16)*1000}
+    save();
+  }finally{scanning=false}
+}
+async function depPrice(bn){
+  if(S.prices[bn]==null){try{S.prices[bn]=slot0(await ext(CFG.refSlot0,hx(bn))).price;save()}catch(e){return null}}
+  return S.prices[bn];
+}
+
+// ---------- derived numbers from events ----------
+const cmp=(a,b)=>a.bn-b.bn||a.li-b.li;
+function derive(){
+  // group own transfers by transaction: in = deposit, out = withdrawal
+  const byTx=(list,dir)=>{const m=new Map();for(const e of list){if(!m.has(e.tx))m.set(e.tx,{tx:e.tx,bn:e.bn,li:e.li,x:0,u:0,dir});m.get(e.tx)[e.k]+=e.amt}return [...m.values()]};
+  const deps=byTx(S.xin,1),wds=byTx(S.xout,-1);
+  const own=[...deps,...wds].sort(cmp);
+  // the cost basis restarts after a full withdrawal
+  let basis=[];for(const e of own){if(e.dir<0)basis=[];else basis.push(e)}
+  const depTx=new Set(deps.map(d=>d.tx));
+  const autoRecs=S.recs.filter(r=>!depTx.has(r.tx));
+  // last moment fees were folded into the bands (any re-centre, or a withdrawal)
+  const folds=[...S.recs,...wds].sort(cmp);const lastFold=folds[folds.length-1];
+  const since=basis.length?basis[0]:null;
+  let feeUsd=0,vol=0,n=0,ufX=0,ufU=0;const pts=[];
+  const swaps=[...S.swaps].sort(cmp);
+  for(const s of swaps){
+    const sellX=s.a0<0;
+    const inUsd=sellX?-s.a0*s.p:-s.a1;
+    const f=inUsd*s.fee;
+    s.feeUsd=f;s.size=inUsd;
+    if(since&&cmp(s,since)<0)continue;
+    feeUsd+=f;vol+=inUsd;n++;pts.push({t:S.times[s.bn],v:feeUsd});
+    if(!lastFold||cmp(s,lastFold)>0){if(sellX)ufX+=-s.a0*s.fee;else ufU+=-s.a1*s.fee}
+  }
+  return {deps,wds,basis,autoRecs,depTx,feeUsd,vol,n,ufX,ufU,pts,since,swaps};
+}
+
+// ---------- render ----------
+let lastOk=0,lastErr="",D=null,filter="all",showN=25,snap=null;
+
+function setStatus(text,cls,note){const e=$("status");e.textContent=text;e.className="pill "+cls;$("statusNote").textContent=note}
 
 async function load(){
- $("err").hidden=true;
- try{
-  const [refW,myW,code,wx,wu]=await Promise.all([call(CFG.manager,"0x1e2eaeaf"+CFG.refSlot0.slice(2)),call(CFG.manager,"0x1e2eaeaf"+CFG.mySlot0.slice(2)),rpc("eth_getCode",[CFG.hook,"latest"]),bal(CFG.xten),bal(CFG.usdc)]);
-  const ref=slot0(refW),P=ref.price;
-  $("wX").textContent=wx.toLocaleString(undefined,{maximumFractionDigits:2});$("wU").textContent=wu.toFixed(2);$("wV").textContent=usd(wx*P+wu);
-  const bs=await basis(ref.price);const holdNow=bs.x*P+bs.u,usdStart=bs.usd;
-  const deployed=code&&code.length>2;$("notDeployed").hidden=deployed;
-  let prices=`Big pool price: ${P.toFixed(5)} USDC per XTEN.`;
-  if(!deployed){$("status").textContent="Not deployed";$("status").className="big warn";$("statusNote").textContent="Say go to deploy";$("prices").textContent=prices;drawChart(P,[]);}
-  else{
-   const mine=slot0(myW);prices+=` Your pool: ${mine.price.toFixed(5)}.`;
-   const g=s=>call(CFG.hook,s);
-   const [bl,bu,ll,lu,bL,lL,rc]=await Promise.all(["0xfa082743","0x888a9134","0x51e87af7","0x0f35bcac","0x2d4b85b2","0x9cc27c21","0x290fc14a"].map(g));
-   const B=amounts(Number(BigInt(bL)),i24(bl),i24(bu),mine.sqrtP),Lm=amounts(Number(BigInt(lL)),i24(ll),i24(lu),mine.sqrtP);
-   const X=B.x+Lm.x,U=B.y+Lm.y,V=X*P+U;
-   $("posValue").textContent=usd(V);$("posCoins").textContent=`${X.toFixed(2)} XTEN + ${U.toFixed(2)} USDC`;
-   if(bs.ok){sgn($("pnlHold"),V-holdNow,holdNow);sgn($("pnlUsd"),V-usdStart,usdStart)}else{$("pnlHold").textContent="—";$("pnlUsd").textContent="—"}
-   const inR=mine.tick>=i24(bl)&&mine.tick<i24(bu);const near=Math.abs(mine.tick-ref.tick)<=450;
-   const stuck=V>0&&BigInt(bL)===0n;const oneSided=V>0&&(X*P<0.05*V||U<0.05*V);
-   if(V===0){$("status").textContent="Empty";$("status").className="big warn";$("statusNote").textContent="No coins in the pool"}
-   else if(stuck){$("status").textContent="Waiting: holding one coin";$("status").className="big warn";$("statusNote").textContent="A big price move left only one coin. It rebuilds by itself when the price comes back. No action needed."}
-   else if(inR&&oneSided){$("status").textContent="In range, but nearly one coin";$("status").className="big warn";$("statusNote").textContent="A big price move is close to switching auto re-centre off. Watch it."}
-   else{$("status").textContent=inR?"In range":"Out of range";$("status").className="big "+(inR?"ok":"bad");$("statusNote").textContent=inR?"Earning fees on every trade":(near?"Next trade re-centres it":"Waiting for price to return near the big pool")}
-   $("recentres").textContent=Number(BigInt(rc));
-   const tp=t=>1.0001**t;const bands=[{name:"Main",lo:tp(i24(bl)),hi:tp(i24(bu)),x:B.x,y:B.y},{name:"Leftover",lo:tp(i24(ll)),hi:tp(i24(lu)),x:Lm.x,y:Lm.y}];
-   const tb=$("pieces");tb.replaceChildren();bands.forEach(b=>{const tr=document.createElement("tr");[b.name+" band",`${b.lo.toFixed(4)} – ${b.hi.toFixed(4)}`,b.x.toFixed(2),b.y.toFixed(2),(b.x*P+b.y).toFixed(2)].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td)});tb.appendChild(tr)});
-   $("prices").textContent=prices;drawChart(P,V>0?bands:[]);
-  }
-  $("when").textContent=new Date().toLocaleString();
- }catch(e){$("err").hidden=false;$("err").textContent="Couldn't read the Arc chain: "+e.message+". Check your internet, then press Refresh now."}
-}
-const START_BLOCK=33893600, ID="0x26396827320bdbe7b4b8a4cbca5aaefc964e35a348b884f490951b8190f2cc6e";
-const T_SWAP="0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f", T_RECENTRE="0xe81c4f64222d6028feac63e712d9055f64e3069ea1675cd5111633f1be0c6aa4";
-const toI=(h)=>{let v=BigInt("0x"+h);if(v>=1n<<255n)v-=1n<<256n;return v};
-const tsCache={};async function blockTime(bn){if(!tsCache[bn]){const b=await rpc("eth_getBlockByNumber",[bn,false]);tsCache[bn]=parseInt(b.timestamp,16)*1000}return tsCache[bn]}
-async function logsFrom(addr,topics){const nb=parseInt(await rpc("eth_blockNumber",[]),16);let out=[];for(let b=START_BLOCK;b<=nb;b+=10000){out=out.concat(await rpc("eth_getLogs",[{address:addr,fromBlock:"0x"+b.toString(16),toBlock:"0x"+Math.min(nb,b+9999).toString(16),topics}]))}return out}
-async function activity(){
- try{
-  const rows=[];
-  const swaps=await logsFrom(CFG.manager,[T_SWAP,ID]);let fees=0,vol=0;
-  for(const l of swaps){const w=l.data.slice(2).match(/.{64}/g);const a0=Number(toI(w[0]))/CFG.dec,a1=Number(toI(w[1]))/CFG.dec;const sp=Number(BigInt("0x"+w[2]))/2**96,p=sp*sp;const fee=Number(BigInt("0x"+w[5]))/1e6;
-   const inUsd=a1<0?-a1:-a0*p;vol+=inUsd;fees+=inUsd*fee;
-   rows.push({t:await blockTime(l.blockNumber),what:a0<0?"Trade: someone sold XTEN":"Trade: someone bought XTEN",detail:`${Math.abs(a0).toFixed(2)} XTEN for ${Math.abs(a1).toFixed(2)} USDC · fee ${(inUsd*fee).toFixed(4)} USDC`,gas:""})}
-  const rec=await logsFrom(CFG.hook,[T_RECENTRE]);
-  for(const l of rec){const w=l.data.slice(2).match(/.{64}/g);const lo=Number(toI(w[1])),hi=Number(toI(w[2]));rows.push({t:await blockTime(l.blockNumber),what:"Auto re-centre (fees put back in)",detail:`new band ${(1.0001**lo).toFixed(4)} – ${(1.0001**hi).toFixed(4)}`,gas:""})}
-  $("nSwaps").textContent=swaps.length;$("fees").textContent=usd(fees);$("vol").textContent=usd(vol);
-  try{const j=await fetch("https://explorer.arc.io/api/v2/addresses/"+CFG.me+"/transactions").then(r=>r.json());
-   const label={"0x4e59b44847b379578588920ca78fbf26c0b4956c":"Deployed your pool hook",[CFG.hook.toLowerCase()]:"Your pool hook"};
-   for(const t of j.items||[]){if(+t.block_number<START_BLOCK)continue;const to=(t.to?.hash||"").toLowerCase();let what=label[to]||"";
-    if(to===CFG.hook.toLowerCase())what=t.method==="0xbebf4c10"||t.method==="start"?"Started pool, coins in":(t.method||"Pool hook call");
-    if(t.method==="approve")what="Approved "+(to===CFG.xten.toLowerCase()?"XTEN":"USDC")+" for the hook";
-    if(!what)continue;rows.push({t:Date.parse(t.timestamp),what,detail:(t.status==="ok"?"Success":"Failed")+" · "+t.hash.slice(0,12)+"…",gas:(Number(t.fee?.value||0)/1e18).toFixed(4)})}}catch(e){}
-  rows.sort((a,b)=>b.t-a.t);const tb=$("log");tb.replaceChildren();
-  if(!rows.length){const tr=document.createElement("tr");const td=document.createElement("td");td.colSpan=4;td.textContent="Nothing yet";tr.appendChild(td);tb.appendChild(tr)}
-  rows.forEach(r=>{const tr=document.createElement("tr");[new Date(r.t).toLocaleString(),r.what,r.detail,r.gas].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td)});tb.appendChild(tr)});
- }catch(e){$("log").innerHTML="";const tr=document.createElement("tr");const td=document.createElement("td");td.colSpan=4;td.textContent="Couldn't read activity: "+e.message;tr.appendChild(td);$("log").appendChild(tr)}
+  try{
+    await scan();
+    D=derive();
+    const reads=[ext(CFG.refSlot0),ext(CFG.mySlot0),ext(addSlot(CFG.mySlot0,3))];
+    const g=s=>call(CFG.hook,s);
+    for(const s of ["0xfa082743","0x888a9134","0x51e87af7","0x0f35bcac","0x2d4b85b2","0x9cc27c21","0x290fc14a"])reads.push(g(s));
+    if(CFG.showWallet&&CFG.me){const b=t=>call(t,"0x70a08231"+pad(CFG.me).slice(2));reads.push(b(CFG.xten),b(CFG.usdc))}
+    const r=await Promise.all(reads);
+    const ref=slot0(r[0]),mine=slot0(r[1]),poolLiq=BigInt(r[2]);
+    const [bl,bu,ll,lu]=[r[3],r[4],r[5],r[6]].map(i24);
+    const bL=BigInt(r[7]),lL=BigInt(r[8]),rc=Number(BigInt(r[9]));
+    // basis: what was put in and what it was worth then
+    let bx=0,bu$=0,bv=0,bok=true;
+    for(const d of D.basis){const p=await depPrice(d.bn);if(p==null)bok=false;d.p=p;d.v=d.x*(p??ref.price)+d.u;bx+=d.x;bu$+=d.u;bv+=d.v}
+    snap={ref,mine,poolLiq,bl,bu,ll,lu,bL,lL,rc,bx,bu$,bv,bok,w:r.length>10?[Number(BigInt(r[10]))/CFG.dec,Number(BigInt(r[11]))/CFG.dec]:null};
+    render();
+    lastOk=Date.now();lastErr="";
+  }catch(e){lastErr=e.message||String(e)}
+  tick();
 }
 
-const T_XFER="0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
-let basisCache=null,basisAt=0;
-async function priceAt(bn){try{return slot0(await rpc("eth_call",[{to:CFG.manager,data:"0x1e2eaeaf"+CFG.refSlot0.slice(2)},bn])).price}catch(e){return null}}
-async function basis(curP){
- if(basisCache&&Date.now()-basisAt<120000)return basisCache;
- try{
-  const me=pad(CFG.me),hk=pad(CFG.hook);const ev=[];
-  for(const [tok,name] of [[CFG.xten,"x"],[CFG.usdc,"u"]]){
-   for(const l of await logsFrom(tok,[T_XFER,"0x"+me,"0x"+hk]))ev.push({bn:l.blockNumber,i:parseInt(l.logIndex,16),k:name,amt:Number(BigInt(l.data))/CFG.dec,dir:1});
-   for(const l of await logsFrom(tok,[T_XFER,"0x"+hk,"0x"+me]))ev.push({bn:l.blockNumber,i:parseInt(l.logIndex,16),k:name,amt:0,dir:-1});
+function render(){
+  const s=snap;const P=s.ref.price;
+  const B=amounts(Number(s.bL),s.bl,s.bu,s.mine.sqrtP),L=amounts(Number(s.lL),s.ll,s.lu,s.mine.sqrtP);
+  const bandX=B.x+L.x,bandU=B.y+L.y;
+  const sole=(()=>{const inB=s.mine.tick>=s.bl&&s.mine.tick<s.bu,inL=s.mine.tick>=s.ll&&s.mine.tick<s.lu;const ours=(inB?s.bL:0n)+(inL?s.lL:0n);return s.poolLiq<=ours+ours/1000n+1n})();
+  const ufX=sole?D.ufX:0,ufU=sole?D.ufU:0;
+  const X=bandX+ufX,U=bandU+ufU,V=X*P+U,uf=ufX*P+ufU;
+
+  // hero
+  $("posValue").textContent=usd(V);
+  $("posCoins").textContent=`${fmt(X)} XTEN + ${fmt(U)} USDC`+(uf>0.0005?` · includes ${usd(uf,3)} of fees not yet added to the bands`:"");
+  const holdNow=s.bx*P+s.bu$;
+  const hasBasis=D.basis.length>0;
+  const pn=(id,v,base)=>{const e=$(id);if(!hasBasis){e.textContent="—";e.className="v num";return}e.textContent=usdS(v)+(base?` (${pct(v/base*100)})`:"");e.className="v num "+(v>=0?"ok":"bad")};
+  pn("pnlHold",V-holdNow,holdNow);
+  if(s.bok)pn("pnlUsd",V-s.bv,s.bv);else{$("pnlUsd").textContent="—";$("pnlUsd").className="v num"}
+  $("feesHero").textContent=usd(D.feeUsd,D.feeUsd<1?3:2);
+
+  // status
+  const inR=s.bL>0n&&s.mine.tick>=s.bl&&s.mine.tick<s.bu;
+  const near=Math.abs(s.mine.tick-s.ref.tick)<=450;
+  const oneSided=V>0&&(X*P<0.05*V||U<0.05*V);
+  if(V<0.01)setStatus("Empty","warn","No coins in the pool.");
+  else if(s.bL===0n)setStatus("Waiting","warn","A big price move left only one coin. It rebuilds by itself when the price comes back. No action needed.");
+  else if(inR&&oneSided)setStatus("In range, nearly one coin","warn","The price is close to the edge. If it keeps going, the pool re-centres on the next trade.");
+  else if(inR)setStatus("In range","ok","Earning fees on every trade.");
+  else setStatus("Out of range","bad",near?"The next trade re-centres it.":"Waiting for the price to come back near the big pool.");
+
+  // strip
+  const t0=D.since?S.times[D.since.bn]:null;const ageMs=t0?Date.now()-t0:0;const days=ageMs/864e5;
+  setTxt("sTrades",String(D.n));setTxt("sVol",usd(D.vol));setTxt("sRec",String(s.rc));setTxt("sAge",t0?ago(ageMs):"—");
+  const enough=D.n>=3&&ageMs>=3600000;
+  if(enough&&V>0){const perDay=D.feeUsd/days;setTxt("sDay",usd(perDay,perDay<1?3:2));setTxt("sApr",(perDay*365/V*100).toFixed(2)+"%")}
+  else{setTxt("sDay","Too early");setTxt("sApr","Too early")}
+  $("estNote").textContent=`EST = a guess that assumes the next days look like the last ${t0?ago(ageMs):"few hours"} (${D.n} trade${D.n===1?"":"s"}). That is far too little data to trust. Fee APR counts fees only, not gains or losses from price moves.`;
+
+  // range trio + track
+  const mLo=tp(s.bl),mHi=tp(s.bu),lLo=tp(s.ll),lHi=tp(s.lu),now=s.mine.price;
+  setTxt("rMin",s.bL>0n?px(mLo):"—");setTxt("rMax",s.bL>0n?px(mHi):"—");setTxt("rNow",px(now));
+  setTxt("rMinPct",s.bL>0n?pct((mLo/now-1)*100)+" from now":"");setTxt("rMaxPct",s.bL>0n?pct((mHi/now-1)*100)+" from now":"");
+  const nn=$("rNowNote");nn.textContent=inR?"IN RANGE":s.bL===0n?"WAITING":"OUT OF RANGE";nn.className="s "+(inR?"ok":s.bL===0n?"warn":"bad");
+  drawTrack({mLo,mHi,lLo,lHi,now,ref:P,mainOn:s.bL>0n,leftOn:s.lL>0n});
+  $("rangeNote").textContent=s.bL>0n?`The pool re-centres around the new price when a trade pushes it past the main band (and it is within about 4.6% of the big pool). Big pool price now: ${px(P)}.`:`Big pool price now: ${px(P)}.`;
+
+  // breakdown
+  const bd=$("bd");bd.replaceChildren();
+  const row=(cells,cls)=>{const tr=document.createElement("tr");if(cls)tr.className=cls;cells.forEach(c=>{const td=document.createElement("td");if(c instanceof Node)td.appendChild(c);else td.textContent=c;tr.appendChild(td)});return tr};
+  if(!hasBasis)bd.appendChild(row(["Nothing deposited yet","","",""]));
+  else{
+    bd.appendChild(row(["You put in",fmt(s.bx),fmt(s.bu$),s.bok?usd(s.bv):"—"]));
+    bd.appendChild(row(["If held (today's price)",fmt(s.bx),fmt(s.bu$),usd(holdNow)]));
+    bd.appendChild(row(["In the pool now",fmt(X),fmt(U),usd(V)],"total"));
+    const dx=X-s.bx,du=U-s.bu$;
+    bd.appendChild(row(["Change in coins",(dx>=0?"+":"")+fmt(dx),(du>=0?"+":"")+fmt(du),usdS(V-holdNow)]));
   }
-  ev.sort((a,b)=>parseInt(a.bn,16)-parseInt(b.bn,16)||a.i-b.i);
-  let rows=[],cur=null;
-  for(const e of ev){
-   if(e.dir<0){rows=[];cur=null;continue}
-   if(!cur||cur.bn!==e.bn){cur={bn:e.bn,x:0,u:0};rows.push(cur)}
-   cur[e.k]+=e.amt}
-  let x=0,u=0,usdv=0;
-  for(const r of rows){r.p=(await priceAt(r.bn))??curP;r.t=await blockTime(r.bn);r.v=r.x*r.p+r.u;x+=r.x;u+=r.u;usdv+=r.v}
-  const tb=$("deps");tb.replaceChildren();
-  if(!rows.length){const tr=document.createElement("tr");const td=document.createElement("td");td.colSpan=5;td.textContent="Nothing in the pool";tr.appendChild(td);tb.appendChild(tr)}
-  rows.forEach(r=>{const tr=document.createElement("tr");[new Date(r.t).toLocaleString(),r.x.toFixed(2),r.u.toFixed(2),r.p.toFixed(5),usd(r.v)].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td)});tb.appendChild(tr)});
-  $("depTotal").textContent=`Total put in: ${x.toFixed(2)} XTEN + ${u.toFixed(2)} USDC, worth ${usd(usdv)} at the time.`;
-  basisCache={ok:true,x,u,usd:usdv};basisAt=Date.now();return basisCache;
- }catch(e){$("depTotal").textContent="Couldn't read deposits: "+e.message;return basisCache||{ok:false,x:0,u:0,usd:0}}
+
+  // bands
+  const pc=$("pieces");pc.replaceChildren();
+  const bandRow=(name,lo,hi,a,on)=>row([name,on?`${px(lo)} – ${px(hi)}`:"empty",fmt(a.x),fmt(a.y),usd(a.x*P+a.y)]);
+  pc.appendChild(bandRow("Main",mLo,mHi,B,s.bL>0n));
+  pc.appendChild(bandRow("Leftover",lLo,lHi,L,s.lL>0n));
+  if(uf>0)pc.appendChild(row(["Fees waiting","next re-centre",fmt(ufX),fmt(ufU),usd(uf,3)]));
+  [...pc.querySelectorAll("tr")].forEach(tr=>tr.children[1].classList.add("hide-sm"));
+  $("foldNote").textContent="Fees are added into the bands each time the pool re-centres."+(uf>0?" Fees from trades since the last re-centre are shown on their own row (worked out from the trade records).":"");
+
+  // others in my pool?
+  const o=$("others");o.hidden=sole;if(!sole)o.textContent="Someone else has added coins to your pool, so trade fees are now shared. The fee numbers on this page count every fee and will be too high.";
+
+  if(s.w){setTxt("wX",fmt(s.w[0]));setTxt("wU",fmt(s.w[1]));setTxt("wV",usd(s.w[0]*P+s.w[1]))}
+
+  drawFees(t0);
+  drawLog();
 }
-load();setTimeout(activity,3000);setInterval(load,30000);setInterval(activity,120000);
+
+function drawTrack(b){
+  const el=$("track");el.querySelectorAll(":scope>:not(.rail)").forEach(n=>n.remove());
+  const vals=[b.now,b.ref];if(b.mainOn)vals.push(b.mLo,b.mHi);if(b.leftOn)vals.push(b.lLo,b.lHi);
+  let lo=Math.min(...vals),hi=Math.max(...vals);const padv=(hi-lo)*0.08||lo*0.02;lo-=padv;hi+=padv;
+  const x=v=>((v-lo)/(hi-lo)*100);
+  const add=(cls,style,text)=>{const d=document.createElement("div");d.className=cls;Object.assign(d.style,style);if(text)d.textContent=text;el.appendChild(d);return d};
+  if(b.leftOn)add("band left",{left:x(b.lLo)+"%",width:Math.max(.5,x(b.lHi)-x(b.lLo))+"%"});
+  if(b.mainOn)add("band main",{left:x(b.mLo)+"%",width:Math.max(.5,x(b.mHi)-x(b.mLo))+"%"});
+  const edges=[];if(b.mainOn)edges.push(b.mLo,b.mHi);if(b.leftOn)edges.push(b.lLo,b.lHi);
+  const seen=[];for(const e of edges.sort((a,c)=>a-c)){const xp=x(e);if(seen.some(q=>Math.abs(q-xp)<9))continue;seen.push(xp);add("edge",{left:clamp(xp)+"%"},px(e))}
+  add("mark ref",{left:x(b.ref)+"%"});
+  add("mlabel ref",{left:clamp(x(b.ref))+"%"},"big pool "+px(b.ref));
+  add("mark",{left:x(b.now)+"%"});
+  add("mlabel",{left:clamp(x(b.now))+"%"},"now "+px(b.now));
+}
+const clamp=v=>Math.min(92,Math.max(8,v));
+
+function drawFees(t0){
+  const el=$("feeChart");const pts=D.pts;
+  setTxt("feeTot",pts.length?`${usd(D.feeUsd,3)} from ${D.n} trade${D.n===1?"":"s"}`:"");
+  if(!t0||!pts.length){el.innerHTML='<div class="empty">No fees yet. They appear here as trades happen.</div>';setTxt("ax0","");setTxt("ax1","");return}
+  const tEnd=Date.now(),span=Math.max(1,tEnd-t0),vMax=Math.max(D.feeUsd,1e-6)*1.15;
+  const W=1000,H=200,X=t=>((t-t0)/span*W),Y=v=>H-(v/vMax*H);
+  let d=`M0 ${H}`,prev=0;
+  for(const p of pts){d+=` L${X(p.t).toFixed(1)} ${Y(prev).toFixed(1)} L${X(p.t).toFixed(1)} ${Y(p.v).toFixed(1)}`;prev=p.v}
+  d+=` L${W} ${Y(prev).toFixed(1)}`;
+  const area=d+` L${W} ${H} Z`;
+  let grid="";for(let i=1;i<=3;i++){const y=(H*i/4).toFixed(0);grid+=`<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="#262c3f" stroke-width="1" vector-effect="non-scaling-stroke"/>`}
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Fees earned over time, step line rising with each trade">
+<defs><linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ccf8e" stop-opacity=".35"/><stop offset="1" stop-color="#3ccf8e" stop-opacity="0"/></linearGradient></defs>
+${grid}<path d="${area}" fill="url(#fg)"/><path d="${d}" fill="none" stroke="#3ccf8e" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><div class="ylab num">${usd(vMax,3)}</div>`;
+  const dt=t=>new Date(t).toLocaleString(undefined,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
+  setTxt("ax0",dt(t0));setTxt("ax1","now");
+}
+
+function drawLog(){
+  const rows=[];
+  for(const s of D.swaps){const sell=s.a0<0;rows.push({k:"trade",o:s,t:S.times[s.bn],tag:sell?["Sold XTEN","t-sell"]:["Bought XTEN","t-buy"],
+    size:`${fmt(Math.abs(s.a0))} XTEN ↔ ${fmt(Math.abs(s.a1))} USDC`,price:px(s.p),fee:usd(s.feeUsd,4)})}
+  for(const r of D.autoRecs)rows.push({k:"pool",o:r,t:S.times[r.bn],tag:["Auto re-centre","t-rec"],size:`new band ${px(tp(r.lo))} – ${px(tp(r.hi))}`,price:"",fee:"fees folded in"});
+  for(const d of D.deps)rows.push({k:"pool",o:d,t:S.times[d.bn],tag:["You added coins","t-dep"],size:`${fmt(d.x)} XTEN + ${fmt(d.u)} USDC`,price:"",fee:""});
+  for(const w of D.wds)rows.push({k:"pool",o:w,t:S.times[w.bn],tag:["You took coins out","t-dep"],size:`${fmt(w.x)} XTEN + ${fmt(w.u)} USDC`,price:"",fee:""});
+  rows.sort((a,b)=>cmp(b.o,a.o));
+  const list=rows.filter(r=>filter==="all"||r.k===filter);
+  const tb=$("log");tb.replaceChildren();
+  if(!list.length){const tr=document.createElement("tr");const td=document.createElement("td");td.colSpan=5;td.className="muted";td.textContent="Nothing yet.";tr.appendChild(td);tb.appendChild(tr)}
+  for(const r of list.slice(0,showN)){
+    const tr=document.createElement("tr");
+    const t=document.createElement("td");const a=document.createElement("a");a.href=CFG.explorer+"/tx/"+r.o.tx;a.target="_blank";a.rel="noopener";
+    a.textContent=new Date(r.t).toLocaleString(undefined,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});a.title="Open on the Arc explorer";t.appendChild(a);
+    const w=document.createElement("td");const sp=document.createElement("span");sp.className="tag "+r.tag[1];sp.textContent=r.tag[0];w.appendChild(sp);
+    const sz=document.createElement("td");sz.textContent=r.size;sz.className="muted";
+    const p=document.createElement("td");p.textContent=r.price;p.className="hide-sm";
+    const f=document.createElement("td");f.textContent=r.fee;if(r.k==="trade")f.className="ok";else f.className="muted";
+    tr.append(t,w,sz,p,f);tb.appendChild(tr)}
+  const m=$("more");m.hidden=list.length<=showN;m.textContent=`Show more (${list.length-showN} older)`;
+}
+document.querySelectorAll(".filters button").forEach(b=>b.addEventListener("click",()=>{filter=b.dataset.f;showN=25;document.querySelectorAll(".filters button").forEach(c=>c.setAttribute("aria-pressed",String(c===b)));if(D)drawLog()}));
+$("more").addEventListener("click",()=>{showN+=25;drawLog()});
+
+// ---------- freshness ----------
+function tick(){
+  const st=$("stale"),dot=$("dot");
+  if(!lastOk){dot.className="dot"+(lastErr?" stale":"");$("when").textContent=lastErr?"Can't reach the chain yet":"Reading the chain…";st.hidden=!lastErr;if(lastErr)st.textContent="Couldn't read the Arc chain: "+lastErr+". It will keep retrying every 30 seconds.";return}
+  const age=Date.now()-lastOk;const old=age>STALE_MS;
+  dot.className="dot "+(old?"stale":"on");$("when").textContent=(old?"Last good read ":"Live · read ")+ago(age)+" ago";
+  st.hidden=!old;if(old)st.textContent=`These numbers may be out of date. The last good read of the chain was ${ago(age)} ago`+(lastErr?` (error: ${lastErr})`:"")+". It keeps retrying by itself.";
+}
+$("refresh").addEventListener("click",load);
+load();setInterval(load,30000);setInterval(tick,5000);
 </script>
 </body>
 </html>
