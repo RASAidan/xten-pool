@@ -130,7 +130,7 @@ const CFG={
 const $=id=>document.getElementById(id);
 $("aHook").textContent=CFG.hook;$("aMe").textContent=CFG.me;$("aRef").textContent=CFG.refPool;
 let id=1;
-async function rpc(method,params){const r=await fetch(CFG.rpc,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:id++,method,params})});const j=await r.json();if(j.error)throw new Error(j.error.message);return j.result}
+async function rpc(method,params){let last;for(let k=0;k<6;k++){const r=await fetch(CFG.rpc,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:id++,method,params})});const j=await r.json();if(!j.error)return j.result;last=j.error.message;await new Promise(z=>setTimeout(z,800*(k+1)))}throw new Error(last)}
 const call=(to,data)=>rpc("eth_call",[{to,data},"latest"]);
 const pad=a=>a.toLowerCase().replace("0x","").padStart(64,"0");
 const bal=async tok=>Number(BigInt(await call(tok,"0x70a08231"+pad(CFG.me))))/CFG.dec;
@@ -205,7 +205,7 @@ async function activity(){
   rows.forEach(r=>{const tr=document.createElement("tr");[new Date(r.t).toLocaleString(),r.what,r.detail,r.gas].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td)});tb.appendChild(tr)});
  }catch(e){$("log").innerHTML="";const tr=document.createElement("tr");const td=document.createElement("td");td.colSpan=4;td.textContent="Couldn't read activity: "+e.message;tr.appendChild(td);$("log").appendChild(tr)}
 }
-load();activity();setInterval(load,30000);setInterval(activity,120000);
+load();setTimeout(activity,3000);setInterval(load,30000);setInterval(activity,120000);
 </script>
 </body>
 </html>
