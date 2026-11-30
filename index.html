@@ -164,7 +164,7 @@ tr.clk{cursor:pointer}tr.detail td{background:var(--bg2);white-space:normal;padd
 .bigv.fees{font-size:38px;color:var(--ok)}
 .deltas{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
 .deltas>div{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}
-.deltas .lbl{display:block;font-size:11px}.deltas b{font-weight:500;font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.deltas .lbl{display:block;font-size:11px}.deltas b{font-weight:500;font-size:13px;display:block;white-space:pre-line;overflow-wrap:anywhere}
 .prow .v.sm{font-size:16px}
 @media (max-width:620px){.bigv.fees{font-size:28px}.deltas{grid-template-columns:1fr}}
 footer{font-size:12px;color:var(--dim);display:flex;flex-direction:column;gap:4px;padding-top:8px}
@@ -840,7 +840,7 @@ function render(){
   let fX=(PASTD||[]).reduce((a,c)=>a+(c.fX||0),0),fU=(PASTD||[]).reduce((a,c)=>a+(c.fU||0),0);for(const x of mySw){const [a,b]=fc(x);fX+=a;fU+=b}
   $("feeBig").textContent=`${fmt(fX,2)} XTEN + ${fmt(fU,2)} USDC`;bump("feeBig",fX*P+fU);
   const win=ms=>{let a=0,b=0;const t0=Date.now()-ms;for(const x of mySw)if(S.times[x.bn]>=t0){const [p1,p2]=fc(x);a+=p1;b+=p2}return [a,b]};
-  const dtxt=(a,b)=>a+b>0?`+${fmt(a,2)} XTEN · +${fmt(b,2)} USDC`:"no new fees";
+  const dtxt=(a,b)=>a+b>0?`+${fmt(a,2)} XTEN\n+${fmt(b,2)} USDC`:"no new fees";
   const setD=(id,a,b)=>{setTxt(id,dtxt(a,b),"num "+(a+b>0?"up":"dim"))};
   setD("fd1h",...win(3600000));setD("fd24",...win(86400000));
   if(prevFX!=null){setD("fdRead",Math.max(0,fX-prevFX),Math.max(0,fU-prevFU))}else setTxt("fdRead","first read","num dim");
