@@ -351,7 +351,7 @@ const T_SWAP="0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f
 const T_FED="0x69a41c45be4cb7ac3f190ad9c0adc51258910681e36c38e4c644a230c203989d";
 const T_REC="0xe81c4f64222d6028feac63e712d9055f64e3069ea1675cd5111633f1be0c6aa4";
 const T_XFER="0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
-const STALE_MS=75000;
+const STALE_MS=100000;
 
 const $=id=>document.getElementById(id);
 const pad=a=>"0x"+a.toLowerCase().replace("0x","").padStart(64,"0");
@@ -372,17 +372,19 @@ $("aHook").textContent=CFG.hook;$("aPool").textContent=CFG.poolId;$("aRef").text
 if(CFG.showWallet&&CFG.me){$("aMeRow").hidden=false;$("aMe").textContent=CFG.me;$("walletCard").hidden=false}
 
 // ---------- RPC ----------
-let rid=1;
+// calls made at the same moment are sent together as one batch request (Arc's RPC rate-limits by request count)
+let rid=1,Q=[],qT=null;
+function flush(){qT=null;const batch=Q.splice(0,40);if(Q.length)qT=setTimeout(flush,250);if(!batch.length)return;
+  fetch(CFG.rpc,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(batch.map(b=>({jsonrpc:"2.0",id:b.id,method:b.m,params:b.p})))})
+    .then(r=>r.json()).then(js=>{const by=new Map((Array.isArray(js)?js:[]).map(x=>[x.id,x]));
+      for(const b of batch){const x=by.get(b.id);if(x&&!x.error)b.ok(x.result);else b.fail(x&&x.error?x.error.message||"RPC error":(js&&js.error&&js.error.message)||"no answer")}})
+    .catch(e=>{for(const b of batch)b.fail(e.message)})}
+function rpc1(m,p){return new Promise((ok,fail)=>{Q.push({id:rid++,m,p,ok,fail});if(!qT)qT=setTimeout(flush,0)})}
 async function rpc(method,params,tries=5){
   let last="no answer";
   for(let k=0;k<tries;k++){
-    try{
-      const r=await fetch(CFG.rpc,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:rid++,method,params})});
-      const j=await r.json();
-      if(!j.error)return j.result;
-      last=j.error.message||"RPC error";
-    }catch(e){last=e.message}
-    await new Promise(z=>setTimeout(z,600*(k+1)));
+    try{return await rpc1(method,params)}catch(e){last=e}
+    await new Promise(z=>setTimeout(z,(/rate/i.test(last)?2000:600)*(k+1)));
   }
   throw new Error(last);
 }
@@ -427,7 +429,7 @@ async function scan(){
       if(chunk<50000)chunk=Math.min(50000,chunk*2);
     }
     const need=new Set([...S.swaps,...S.recs,...S.xin,...S.xout].map(e=>e.bn).filter(bn=>!S.times[bn]));
-    for(const bn of need){const blk=await rpc("eth_getBlockByNumber",[hx(bn),false]);S.times[bn]=parseInt(blk.timestamp,16)*1000}
+    const nb=[...need];for(let i=0;i<nb.length;i+=40){const part=nb.slice(i,i+40);const bl=await Promise.all(part.map(bn=>rpc("eth_getBlockByNumber",[hx(bn),false])));part.forEach((bn,k)=>S.times[bn]=parseInt(bl[k].timestamp,16)*1000);save()}
     save();
   }finally{scanning=false}
 }
@@ -800,13 +802,13 @@ $("more").addEventListener("click",()=>{showN+=25;drawLog()});
 // ---------- freshness ----------
 function tick(){
   const st=$("stale"),dot=$("dot");
-  if(!lastOk){dot.className="dot"+(lastErr?" stale":"");$("when").textContent=lastErr?"Can't reach the chain yet":"Reading the chain…";st.hidden=!lastErr;if(lastErr)st.textContent="Couldn't read the Arc chain: "+lastErr+". It will keep retrying every 30 seconds.";return}
+  if(!lastOk){dot.className="dot"+(lastErr?" stale":"");$("when").textContent=lastErr?"Can't reach the chain yet":"Reading the chain…";st.hidden=!lastErr;if(lastErr)st.textContent="Couldn't read the Arc chain: "+lastErr+". It will keep retrying every 45 seconds.";return}
   const age=Date.now()-lastOk;const old=age>STALE_MS;
   dot.className="dot "+(old?"stale":"on");$("when").textContent=(old?"Last good read ":"Live · read ")+ago(age)+" ago";
   st.hidden=!old;if(old)st.textContent=`These numbers may be out of date. The last good read of the chain was ${ago(age)} ago`+(lastErr?` (error: ${lastErr})`:"")+". It keeps retrying by itself.";
 }
 $("refresh").addEventListener("click",load);
-load();setInterval(load,30000);setInterval(tick,5000);
+load();setInterval(load,45000);setInterval(tick,5000);
 </script>
 </body>
 </html>
