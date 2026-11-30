@@ -379,14 +379,14 @@ const CFG={
   rpc:"https://rpc.mainnet.arc.io",
   explorer:"https://explorer.arc.io",
   manager:"0x8366a39CC670B4001A1121B8F6A443A643e40951",
-  hook:"0xde5b6d5eb774a29bfefc9977955a54a412bb8040",
-  poolId:"0x63a9a7cbb0e882441cd3a6fba9c2c0701afb2cab184bec17965522a4770466b3",
+  hook:"0x56d33b931f5cf2e5d7e0a7225bfb0404403a4040",
+  poolId:"0x5192683214fbed019a8d9e3ce7784d54e3ffe9840778e488d823deed9371f03b",
   xten:"0x10DEDcBc9601aeC2A941EDbB4D13FcA7Fc820f38",
   usdc:"0x3600000000000000000000000000000000000000",
   refPool:"0x74a865613b93f362d7cc09d338dfce0043ed2af45756e7e5e22eea17f46ed04c",
   refSlot0:"0x192f1597a15b2c93eab74e28c145c50ac46dfe966653fbe15220cc652bcbb1a8",
-  mySlot0:"0x1147a09fa1d1a2b3c541efbe30b03856b7d95799a41f0b7a9005185c1c5088bf",
-  startBlock:33964000,
+  mySlot0:"0x28ede250442303dd3cd4c899e0663a3008565a66ae2e4327aaf45102d25fde00",
+  startBlock:33982800,
   maxGap:150,      // ticks: hook only acts when its price is this close to the big pool
   showWallet:false,
   me:"",          // only used when showWallet is true
@@ -443,7 +443,7 @@ function slot0(word){const w=BigInt(word);const sp=Number(w&((1n<<160n)-1n))/2**
 function amounts(L,lo,hi,sqrtP){const a=1.0001**(lo/2),b=1.0001**(hi/2),s=Math.min(Math.max(sqrtP,a),b);return {x:L*(1/s-1/b)/CFG.dec,y:L*(s-a)/CFG.dec}}
 
 // ---------- event store: scanned once, then only new blocks (kept in this browser) ----------
-const KEY="xtenpool:"+CFG.hook.toLowerCase()+":v8";
+const KEY="xtenpool:"+CFG.hook.toLowerCase()+":v9";
 let S={to:CFG.startBlock-1,swaps:[],recs:[],feeds:[],bors:[],xin:[],xout:[],times:{},prices:{}};
 try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s&&s.to>=CFG.startBlock-1&&Array.isArray(s.swaps)){S=s;S.bors=S.bors||[]}}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -493,9 +493,10 @@ const PAST=[
   {name:"v4",hook:"0xf994dec0cbbb9aa1efc94d9044510a39e38d4040",poolId:"0xc8b877215ebb7c24dc2a1b2a329b637ce586bb9f93114d7e6f277d991ef2c913",from:33926884,to:33940100},
   {name:"v5",hook:"0x9081cc23e03c58a6110b22a1321c44b25df80040",poolId:"0x9e0ba21abd1e0a6444feee39469ab07e80f296d2004de72d57dccd74a23e5933",from:33939600,to:33946950},
   {name:"v6",hook:"0x8b3096ff5a6a0d4fad16f0efbab488b148fa8040",poolId:"0x6f1da5d87a3e6a552819ac56fae20852763cc4b6670437904c2185a9b5f63a33",from:33946500,to:33954000},
-  {name:"v7",hook:"0x9bc279773792bc1433620ca9e9673d58410d0040",poolId:"0x5356afed70daf9a7ada38ff09ca75c91b3e60ca57195b81b1711cfebd3ae3376",from:33953500,to:33964200}
+  {name:"v7",hook:"0x9bc279773792bc1433620ca9e9673d58410d0040",poolId:"0x5356afed70daf9a7ada38ff09ca75c91b3e60ca57195b81b1711cfebd3ae3376",from:33953500,to:33964200},
+  {name:"v8",hook:"0xde5b6d5eb774a29bfefc9977955a54a412bb8040",poolId:"0x63a9a7cbb0e882441cd3a6fba9c2c0701afb2cab184bec17965522a4770466b3",from:33963900,to:33983200}
 ];
-const CUR_NAME="v8";
+const CUR_NAME="v9";
 let PASTD=null;
 async function loadPast(){
   const out=[];
@@ -882,7 +883,7 @@ function render(){
   setTxt("rMinPct",s.bL>0n?pct((mLo/now-1)*100)+" from now":"","s num down");setTxt("rMaxPct",s.bL>0n?pct((mHi/now-1)*100)+" from now":"","s num up");
   const nn=$("rNowNote");nn.textContent=inR?"IN RANGE":s.bL===0n?"WAITING":"OUT OF RANGE";nn.className="s "+(inR?"ok":s.bL===0n?"warn":"bad");
   drawLiq({bl:s.bl,bu:s.bu,bL:Number(s.bL),ll:s.ll,lu:s.lu,lL:Number(s.lL),il:s.il,iu:s.iu,iL:Number(s.iL),now,ref:P});
-  $("rangeNote").textContent=s.bL>0n?`The pool re-centres around the new price when a trade pushes it past the main band (and it is within about 1.5% of the big pool). Big pool price now: ${px(P)}.`:`Big pool price now: ${px(P)}.`;
+  $("rangeNote").textContent=s.bL>0n?`The pool re-centres around the new price when a trade moves it 9% from the middle of the main band (and it is within about 1.5% of the big pool). Big pool price now: ${px(P)}.`:`Big pool price now: ${px(P)}.`;
 
   // breakdown
   const bd=$("bd");bd.replaceChildren();
@@ -924,7 +925,7 @@ function render(){
    tip("feesHero",`Sum over every trade: coins the trader paid in × the 0.30% fee, valued at that trade's price.\nThis pool (${CUR_NAME}): ${usd(D.feeUsd,4)} from ${D.n} trades. Earlier versions: ${usd(feesAll-D.feeUsd,4)}.\nAssumes you are the only LP in your pool.`);
    tip("sTrades",`Swaps in this pool (${CUR_NAME}) since it started. Buys = traders bought XTEN; sells = traders sold XTEN.`);
    tip("sVol",`Dollar size of every trade in this pool (the side the trader paid in).`);
-   tip("sRec",`Times the pool rebuilt its bands because a trade pushed the price past the main band (from the hook's own counter). Your deposits are not counted.`);
+   tip("sRec",`Times the pool rebuilt its bands because a trade moved the price 9% from the middle of the main band (from the hook's own counter). Your deposits are not counted.`);
    tip("sAge",`Time since your first deposit into this pool (${CUR_NAME}).`);
    tip("sDay",`EST: fees in this pool so far ÷ days running. A guess from a short sample.`);
    tip("sApr",`EST: fees per day × 365 ÷ today's pool value (${usd(V)}). Fees only, not price moves. Reads low right after a deposit.`);
