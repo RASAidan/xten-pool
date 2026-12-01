@@ -401,14 +401,14 @@ const CFG={
   rpc:"https://rpc.mainnet.arc.io",
   explorer:"https://explorer.arc.io",
   manager:"0x8366a39CC670B4001A1121B8F6A443A643e40951",
-  hook:"0x91ce7d6990ecf49ce8d1a56152c7902f8949c040",
-  poolId:"0xa263f74292aa3e9c31670a833b964ff1a5175d9f93a69b763e79832613473c1a",
+  hook:"0x651944ce49dfec353a752b4e2bdd8398936d8040",
+  poolId:"0xfbd7f6575bb5d9495b08bac948e55c4d29a439c3094c555929984538982b128e",
   xten:"0x10DEDcBc9601aeC2A941EDbB4D13FcA7Fc820f38",
   usdc:"0x3600000000000000000000000000000000000000",
   refPool:"0x74a865613b93f362d7cc09d338dfce0043ed2af45756e7e5e22eea17f46ed04c",
   refSlot0:"0x192f1597a15b2c93eab74e28c145c50ac46dfe966653fbe15220cc652bcbb1a8",
-  mySlot0:"0x618de74a9ba969af8623ab06e49c132282ffe123d0544bdf4a06126ba0f09ffd",
-  startBlock:34049000,
+  mySlot0:"0x4a5e0cece219942683dbd46aa163848dbc6c3ee9e241a0f432896611c0ab70a9",
+  startBlock:34149396,
   maxGap:150,      // ticks: hook only acts when its price is this close to the big pool
   showWallet:false,
   me:"",          // only used when showWallet is true
@@ -517,9 +517,10 @@ const PAST=[
   {name:"v6",hook:"0x8b3096ff5a6a0d4fad16f0efbab488b148fa8040",poolId:"0x6f1da5d87a3e6a552819ac56fae20852763cc4b6670437904c2185a9b5f63a33",from:33946500,to:33954000},
   {name:"v7",hook:"0x9bc279773792bc1433620ca9e9673d58410d0040",poolId:"0x5356afed70daf9a7ada38ff09ca75c91b3e60ca57195b81b1711cfebd3ae3376",from:33953500,to:33964200},
   {name:"v8",hook:"0xde5b6d5eb774a29bfefc9977955a54a412bb8040",poolId:"0x63a9a7cbb0e882441cd3a6fba9c2c0701afb2cab184bec17965522a4770466b3",from:33963900,to:33983200},
-  {name:"v9",hook:"0x56d33b931f5cf2e5d7e0a7225bfb0404403a4040",poolId:"0x5192683214fbed019a8d9e3ce7784d54e3ffe9840778e488d823deed9371f03b",from:33982800,to:34049600}
+  {name:"v9",hook:"0x56d33b931f5cf2e5d7e0a7225bfb0404403a4040",poolId:"0x5192683214fbed019a8d9e3ce7784d54e3ffe9840778e488d823deed9371f03b",from:33982800,to:34049600},
+  {name:"v10",hook:"0x91ce7d6990ecf49ce8d1a56152c7902f8949c040",poolId:"0xa263f74292aa3e9c31670a833b964ff1a5175d9f93a69b763e79832613473c1a",from:34049000,to:34149600}
 ];
-const CUR_NAME="v10";
+const CUR_NAME="v11";
 let PASTD=null;
 async function loadPast(){
   const out=[];
@@ -598,6 +599,7 @@ async function load(){
     {const b=t=>call(t,"0x70a08231"+pad(CFG.hook).slice(2),at);reads.push(b(CFG.xten),b(CFG.usdc))}
     if(CFG.showWallet&&CFG.me){const b=t=>call(t,"0x70a08231"+pad(CFG.me).slice(2),at);reads.push(b(CFG.xten),b(CFG.usdc))}
     reads.push(g("0x7bdd6471")); // v10: full-range band liquidity
+    reads.push(g("0xd7bc624e"),g("0xac0513f9"),g("0x625da8d3")); // v11: Super Concentrate band lower, upper, liquidity
     const r=await Promise.all(reads);
     const ref=slot0(r[0]),mine=slot0(r[1]),poolLiq=BigInt(r[2]);
     const [bl,bu,ll,lu]=[r[3],r[4],r[5],r[6]].map(i24);
@@ -607,7 +609,7 @@ async function load(){
     let bx=0,bu$=0,bv=0,bok=true;
     for(const d of D.basis){const p=await depPrice(d.bn);if(p==null)bok=false;d.p=p;d.v=d.x*(p??ref.price)+d.u;bx+=d.x;bu$+=d.u;bv+=d.v}
     const life=await lifeFlows();
-    snap={life,ref,mine,poolLiq,bl,bu,ll,lu,bL,lL,rc,il,iu,iL,idX,idU,bx,bu$,bv,bok,fL:BigInt(r[r.length-1]),w:r.length>16?[Number(BigInt(r[15]))/CFG.dec,Number(BigInt(r[16]))/CFG.dec]:null};
+    snap={life,ref,mine,poolLiq,bl,bu,ll,lu,bL,lL,rc,il,iu,iL,idX,idU,bx,bu$,bv,bok,fL:BigInt(r[r.length-4]),cl:i24(r[r.length-3]),cu:i24(r[r.length-2]),cL:BigInt(r[r.length-1]),w:(CFG.showWallet&&CFG.me)?[Number(BigInt(r[15]))/CFG.dec,Number(BigInt(r[16]))/CFG.dec]:null};
     render();
     lastOk=Date.now();lastErr="";
   }catch(e){lastErr=e.message||String(e)}
@@ -887,16 +889,16 @@ function drawCompounds(uf,ufX,ufU,sole){
 
 function render(){
   const s=snap;const P=s.ref.price;
-  const B=amounts(Number(s.bL),s.bl,s.bu,s.mine.sqrtP),L=amounts(Number(s.lL),s.ll,s.lu,s.mine.sqrtP),I=amounts(Number(s.iL),s.il,s.iu,s.mine.sqrtP),F=amounts(Number(s.fL),-887220,887220,s.mine.sqrtP);
-  const bandX=B.x+L.x+I.x+F.x+s.idX,bandU=B.y+L.y+I.y+F.y+s.idU;
-  const sole=(()=>{const inB=s.mine.tick>=s.bl&&s.mine.tick<s.bu,inL=s.mine.tick>=s.ll&&s.mine.tick<s.lu;const inI=s.iL>0n&&s.mine.tick>=s.il&&s.mine.tick<s.iu;const ours=(inB?s.bL:0n)+(inL?s.lL:0n)+(inI?s.iL:0n)+s.fL;return s.poolLiq<=ours+ours/1000n+1n})();
+  const B=amounts(Number(s.bL),s.bl,s.bu,s.mine.sqrtP),L=amounts(Number(s.lL),s.ll,s.lu,s.mine.sqrtP),I=amounts(Number(s.iL),s.il,s.iu,s.mine.sqrtP),F=amounts(Number(s.fL),-887220,887220,s.mine.sqrtP),C=amounts(Number(s.cL),s.cl,s.cu,s.mine.sqrtP);
+  const bandX=B.x+L.x+I.x+F.x+C.x+s.idX,bandU=B.y+L.y+I.y+F.y+C.y+s.idU;
+  const sole=(()=>{const inB=s.mine.tick>=s.bl&&s.mine.tick<s.bu,inL=s.mine.tick>=s.ll&&s.mine.tick<s.lu;const inI=s.iL>0n&&s.mine.tick>=s.il&&s.mine.tick<s.iu;const inC=s.cL>0n&&s.mine.tick>=s.cl&&s.mine.tick<s.cu;const ours=(inB?s.bL:0n)+(inL?s.lL:0n)+(inI?s.iL:0n)+(inC?s.cL:0n)+s.fL;return s.poolLiq<=ours+ours/1000n+1n})();
   const ufX=sole?D.ufX:0,ufU=sole?D.ufU:0;
   const X=bandX+ufX,U=bandU+ufU,V=X*P+U,uf=ufX*P+ufU;
 
   // hero
   $("posValue").textContent=usd(V);$("posCoins")._xu={X,U};
   // empty pool (after Withdraw everything): say so plainly instead of showing zeros as if broken
-  {const empty=s.bL===0n&&s.lL===0n&&s.iL===0n&&s.fL===0n&&X*P+U<0.01;stopEmpty=empty;const w=D.wds[D.wds.length-1];const sb=$("stopped");sb.hidden=!empty;
+  {const empty=s.bL===0n&&s.lL===0n&&s.iL===0n&&s.fL===0n&&s.cL===0n&&X*P+U<0.01;stopEmpty=empty;const w=D.wds[D.wds.length-1];const sb=$("stopped");sb.hidden=!empty;
    if(empty)sb.textContent="The pool is stopped: everything was withdrawn to your wallet"+(w&&S.times[w.bn]?" ("+new Date(S.times[w.bn]).toLocaleString()+")":"")+". It earns nothing until you add liquidity again with Add liquidity below. Fee totals from before stay counted.";
    $("sOpen").disabled=empty;if(empty&&!$("sBox").hidden)sClose();if(!$("sBox").hidden)sPreview()}
   $("posCoins").textContent=`${fmt(X)} XTEN + ${fmt(U)} USDC`;
@@ -969,6 +971,7 @@ function render(){
   pc.appendChild(bandRow("Main",mLo,mHi,B,s.bL>0n));
   pc.appendChild(bandRow("Leftover",lLo,lHi,L,s.lL>0n));
   pc.appendChild(bandRow("Inner (fees)",tp(s.il),tp(s.iu),I,s.iL>0n));
+  pc.appendChild(s.cL>0n?bandRow("Super Concentrate (fees)",tp(s.cl),tp(s.cu),C,true):row(["Super Concentrate (fees)","empty until the first feed",fmt(0),fmt(0),usd(0)]));
   pc.appendChild(row(["Full range (fees)",s.fL>0n?"every price, never moves":"empty until the first feed",fmt(F.x),fmt(F.y),usd(F.x*P+F.y)]));
   if(s.idX*P+s.idU>=0.001)pc.appendChild(row(["Idle in hook","one coin that can't pair yet; goes back in at the next re-centre or deposit",fmt(s.idX,4),fmt(s.idU,4),usd(s.idX*P+s.idU,3)]));
   if(uf>0)pc.appendChild(row(["Fees waiting","next feed",fmt(ufX),fmt(ufU),usd(uf,3)]));
