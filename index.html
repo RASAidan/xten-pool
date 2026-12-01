@@ -152,6 +152,14 @@ tr.new{animation:rowin 1.6s var(--ease)}
 #aPrev td{font-size:12px}#aPrev td:first-child{color:var(--muted)}
 button.primary{width:100%;margin-top:10px;padding:10px;background:var(--accent);color:#0a0a0b;border-color:var(--accent);font-weight:600}
 button.primary:disabled{opacity:.4;cursor:not-allowed}
+.stop{border-color:rgba(240,97,109,.35)}
+.stop h2{color:var(--bad)}
+button.danger{background:var(--bad);color:#0a0a0b;border-color:var(--bad);font-weight:600}
+button.danger:disabled{opacity:.4;cursor:not-allowed}
+button.dghost{color:var(--bad);border-color:rgba(240,97,109,.5)}
+.sbox{margin-top:12px;padding:12px;border:1px solid rgba(240,97,109,.3);border-radius:10px}
+.sbox input{font:500 14px var(--mono,monospace);background:var(--panel2);color:var(--fg);border:1px solid var(--line2);border-radius:8px;padding:6px 10px;width:110px;margin:0 8px}
+.srow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
 .note.up{color:var(--ok)}.note.down{color:var(--bad)}
 @media (max-width:620px){.ain{grid-template-columns:1fr}}
 tr.flow{cursor:pointer}tr.flow td{color:var(--muted);font-size:12px}
@@ -211,6 +219,7 @@ code{font-family:var(--mono);font-size:11px;word-break:break-all;color:var(--mut
 
   <div class="banner" id="stale" hidden></div>
   <div class="banner badb" id="others" hidden></div>
+  <div class="banner" id="stopped" hidden></div>
 
   <!-- hero: fees lead -->
   <section class="card hero">
@@ -354,6 +363,19 @@ code{font-family:var(--mono);font-size:11px;word-break:break-all;color:var(--mut
       <tbody id="log"><tr><td colspan="5" class="muted">Reading…</td></tr></tbody>
     </table></div>
     <button class="more" id="more" type="button" hidden>Show more</button>
+  </section>
+
+  <!-- stop: owner only, kept apart from everything else -->
+  <section class="card stop" id="stopCard">
+    <div class="head"><h2>Stop the pool</h2><span class="muted" id="sConn" style="font-size:12px">Owner only</span></div>
+    <p class="note">Takes every coin and every fee out of the pool and sends them to your wallet in one transaction. Nothing is swapped. The pool stops earning until you add liquidity again.</p>
+    <button type="button" id="sOpen" class="dghost">Withdraw everything…</button>
+    <div class="sbox" id="sBox" hidden>
+      <div class="tw"><table><tbody id="sPrev"></tbody></table></div>
+      <div class="srow"><label for="sType">Type <b>STOP</b> to confirm</label><input id="sType" autocomplete="off" spellcheck="false"></div>
+      <div class="srow"><button type="button" id="sGo" class="danger" disabled>Withdraw everything to my wallet</button><button type="button" id="sCancel">Cancel</button></div>
+    </div>
+    <p class="note" id="sMsg"></p>
   </section>
 
   <section class="card" id="walletCard" hidden>
@@ -789,6 +811,41 @@ $("aConnect").addEventListener("click",connectW);$("aGo").addEventListener("clic
 for(const id of ["aX","aU"])$(id).addEventListener("input",preview);
 $("aMaxX").addEventListener("click",()=>{$("aX").value=W.bx;preview()});$("aMaxU").addEventListener("click",()=>{$("aU").value=W.bu;preview()});
 
+// ---------- stop / withdraw everything (owner only; calls the live hook's withdrawAll()) ----------
+const SEL_WALL="0x853828b6"; // keccak("withdrawAll()")
+let stopEmpty=false;
+function sMsg(t,cls){const e=$("sMsg");e.textContent=t;e.className="note "+(cls||"")}
+function sClose(){$("sBox").hidden=true;$("sType").value="";$("sGo").disabled=true;$("sOpen").hidden=false}
+function sPreview(){
+  const pv=$("sPrev");pv.replaceChildren();const c=$("posCoins")._xu;const P=snap?snap.ref.price:0;
+  const r=(k,v)=>{const tr=document.createElement("tr");const a1=document.createElement("td");a1.textContent=k;const b1=document.createElement("td");b1.className="num";b1.textContent=v;tr.append(a1,b1);pv.appendChild(tr)};
+  if(!c){r("Comes back to your wallet","still reading the pool…");return}
+  r("Comes back to your wallet, about",`${fmt(c.X)} XTEN + ${fmt(c.U)} USDC`);
+  r("Worth at today's price",usd(c.X*P+c.U));
+  r("Includes","all bands, the full-range band, fees waiting and idle coins");
+}
+async function sOpen(){
+  if(stopEmpty){sMsg("The pool is already empty. Nothing to withdraw.");return}
+  if(!W.owner){await connectW();if(!W.owner){sMsg(W.acct?"This wallet is not the pool owner. Only the owner can withdraw.":"Connect the owner wallet first.","down");return}}
+  setTxt("sConn","Owner wallet connected");sPreview();$("sBox").hidden=false;$("sOpen").hidden=true;sMsg("Check the amounts, type STOP, then press the red button. Your wallet asks once more.");$("sType").focus();
+}
+async function sGo(){
+  if(!W.owner||$("sType").value.trim().toUpperCase()!=="STOP")return;const go=$("sGo");go.disabled=true;const me=W.acct;
+  try{
+    sMsg("Checking the withdrawal will go through…");
+    try{await rpc("eth_call",[{from:me,to:CFG.hook,data:SEL_WALL},"latest"],1)}catch(e){throw new Error("the check failed ("+(e.message||e)+")")}
+    sMsg("Confirm the withdrawal in your wallet.");
+    const h=await wcall("eth_sendTransaction",[{from:me,to:CFG.hook,data:SEL_WALL}]);sMsg("Waiting for the withdrawal…");
+    if(!await waitTx(h))throw new Error("the withdrawal failed on chain");
+    // exact amounts from the receipt: transfers from the hook to your wallet
+    let gx=0,gu=0;try{const rc=await rpc("eth_getTransactionReceipt",[h]);const hk=pad(CFG.hook).toLowerCase(),mk=pad(me).toLowerCase();
+      for(const l of rc.logs||[]){if(l.topics[0]!==T_XFER||l.topics[1].toLowerCase()!==hk||l.topics[2].toLowerCase()!==mk)continue;const v=Number(BigInt(l.data))/1e6;const t=l.address.toLowerCase();if(t===CFG.xten.toLowerCase())gx+=v;else if(t===CFG.usdc.toLowerCase())gu+=v}}catch(e){}
+    sClose();sMsg(`Done. ${fmt(gx)} XTEN + ${fmt(gu)} USDC came back to your wallet. The pool is now empty.`,"up");await refreshW();load();
+  }catch(e){go.disabled=false;sMsg("Stopped: "+(e.message||e)+". Nothing was withdrawn.","down")}
+}
+$("sOpen").addEventListener("click",sOpen);$("sCancel").addEventListener("click",()=>{sClose();sMsg("")});$("sGo").addEventListener("click",sGo);
+$("sType").addEventListener("input",()=>{$("sGo").disabled=$("sType").value.trim().toUpperCase()!=="STOP"});
+
 // ---------- feedback (visual only: never changes a number) ----------
 const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
 function bump(id,n){const e=$(id);if(RM||!isFinite(n))return;const was=e._n;e._n=n;if(was==null||Math.abs(n-was)<1e-9)return;
@@ -838,6 +895,10 @@ function render(){
 
   // hero
   $("posValue").textContent=usd(V);$("posCoins")._xu={X,U};
+  // empty pool (after Withdraw everything): say so plainly instead of showing zeros as if broken
+  {const empty=s.bL===0n&&s.lL===0n&&s.iL===0n&&s.fL===0n&&X*P+U<0.01;stopEmpty=empty;const w=D.wds[D.wds.length-1];const sb=$("stopped");sb.hidden=!empty;
+   if(empty)sb.textContent="The pool is stopped: everything was withdrawn to your wallet"+(w&&S.times[w.bn]?" ("+new Date(S.times[w.bn]).toLocaleString()+")":"")+". It earns nothing until you add liquidity again with Add liquidity below. Fee totals from before stay counted.";
+   $("sOpen").disabled=empty;if(empty&&!$("sBox").hidden)sClose();if(!$("sBox").hidden)sPreview()}
   $("posCoins").textContent=`${fmt(X)} XTEN + ${fmt(U)} USDC`;
   // all versions: net coins you put in (in minus out), valued today, vs the pool now
   const life=s.life||[];let nX=0,nU=0,nUsd=0,lok=!!PASTD;for(const f of life){nX+=f.dir*f.x;nU+=f.dir*f.u;if(f.p==null)lok=false;nUsd+=f.dir*(f.x*(f.p??P)+f.u)}
