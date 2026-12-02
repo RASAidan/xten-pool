@@ -1172,7 +1172,7 @@ if(location.hash!=="#base")load();setInterval(()=>{if(!window.VIEW_BASE)load()},
 
 // ================= second vault: ETH / cbBTC on Base =================
 // GO LIVE: put the deployed hook address and the block it started at in this one line. Everything else is read from the chain.
-const BV={hook:"",startBlock:0};
+const BV={hook:"0x03e3650c815b8f4163398efdf4e8613de0cb0040",startBlock:65170729};
 const BC={rpc:"https://base-rpc.publicnode.com",explorer:"https://basescan.org",manager:"0x498581ff718922c3f8e6a244956af099b2652b2b",
   stateView:"0xa3c0c9b65bad0b08107aa264b0f3db444b867a71",cbbtc:"0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
   planned:"0x03e3650c815b8f4163398efdf4e8613de0cb0040",fee:0.000375,spacing:10,blocksPerDay:43200};
@@ -1230,8 +1230,8 @@ function bRender(){
   const d0=BS.day.reduce((s,d)=>s+d[1],0),d1=BS.day.reduce((s,d)=>s+d[2],0);
   setTxt("bD0",(d0>0?"+":"")+e18(d0),"num "+(d0>0?"up":"dim"));setTxt("bD1",(d1>0?"+":"")+e8(d1),"num "+(d1>0?"up":"dim"));
   const tE=L.bands.reduce((s,b)=>s+b.e,0),tC=L.bands.reduce((s,b)=>s+b.c,0);
-  setTxt("bCoins",`${e18(tE)} ETH + ${e8(tC)} cbBTC`);setTxt("bWorth",`worth about ${e18(tE+tC/L.price)} ETH at today's price`);
-  setTxt("bN",String(BS.n));setTxt("bVol",e18(BS.v0)+" ETH");setTxt("bPx",L.price.toFixed(5));setTxt("bRc",String(L.rc));
+  setTxt("bCoins",`${e18(tE)} ETH + ${e8(tC)} cbBTC`);setTxt("bWorth",L.price>0?`worth about ${e18(tE+tC/L.price)} ETH at today's price`:"Deployed. Waiting for the first deposit to start the pool.");
+  setTxt("bN",String(BS.n));setTxt("bVol",e18(BS.v0)+" ETH");setTxt("bPx",L.price>0?L.price.toFixed(5):"—");setTxt("bRc",String(L.rc));
   setTxt("bAge",`started block ${BV.startBlock}`);
   const rg=b=>b.lo==null?"—":b.lo<=-880000?"full range":(tp(b.lo)*1e10).toFixed(5)+" – "+(tp(b.hi)*1e10).toFixed(5);
   $("bBands").innerHTML=L.bands.map(b=>`<tr><td style="font-family:var(--sans)">${b.name}</td><td>${e18(b.e)}</td><td>${e8(b.c)}</td><td class="dim">${rg(b)}</td></tr>`).join("");
