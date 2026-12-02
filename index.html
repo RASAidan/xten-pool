@@ -175,6 +175,14 @@ tr.clk{cursor:pointer}tr.detail td{background:var(--bg2);white-space:normal;padd
 .deltas .lbl{display:block;font-size:11px}.deltas b{font-weight:500;font-size:13px;display:block;white-space:pre-line;overflow-wrap:anywhere}
 .prow .v.sm{font-size:16px}
 @media (max-width:620px){.bigv.fees{font-size:28px}.deltas{grid-template-columns:1fr}}
+.vsw{display:flex;gap:6px;flex-wrap:wrap}
+.vsw button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:8px 14px;border-radius:10px;background:var(--panel);border-color:var(--line);text-align:left;min-width:0}
+.vsw button b{font:600 13px var(--sans)}.vsw button span{font-size:11px;color:var(--dim)}
+.vsw button[aria-selected=true]{border-color:var(--accent);background:var(--panel2)}
+.vsw .st-live{color:var(--ok)}.vsw .st-off{color:var(--muted)}
+.bstrip{grid-template-columns:repeat(4,1fr)}
+.btab{width:100%;border-collapse:collapse;font-size:13px}.btab td,.btab th{padding:8px 6px;border-top:1px solid var(--line);text-align:right}.btab th{font-weight:500;color:var(--muted);font-size:12px;border-top:0;font-family:var(--sans)}.btab td:first-child,.btab th:first-child{text-align:left}
+@media (max-width:620px){.bstrip{grid-template-columns:repeat(2,1fr)}.bstrip>div:nth-child(3){border-left:0}.btab td:last-child,.btab th:last-child{display:none}}
 footer{font-size:12px;color:var(--dim);display:flex;flex-direction:column;gap:4px;padding-top:8px}
 code{font-family:var(--mono);font-size:11px;word-break:break-all;color:var(--muted)}
 
@@ -206,6 +214,11 @@ code{font-family:var(--mono);font-size:11px;word-break:break-all;color:var(--mut
 </head>
 <body>
 <div class="wrap">
+  <nav class="vsw" role="tablist" aria-label="Vaults">
+    <button type="button" role="tab" id="tabArc" aria-selected="true"><b>XTEN / USDC</b><span>Arc · V1.1 · <span class="st-live">Live</span></span></button>
+    <button type="button" role="tab" id="tabBase" aria-selected="false"><b>ETH / cbBTC</b><span>Base · <span class="st-off" id="baseSt">Not live yet</span></span></button>
+  </nav>
+  <div id="vArc" style="display:contents">
   <header>
     <div class="title">
       <div class="logo" aria-hidden="true">X</div>
@@ -393,6 +406,51 @@ code{font-family:var(--mono);font-size:11px;word-break:break-all;color:var(--mut
     <div id="aMeRow" hidden>Owner wallet: <code id="aMe"></code></div>
     <div>Everything is read live from the Arc chain (Uniswap's PoolManager and the hook). Values use the big pool's price. Rates marked EST are guesses from a short sample, not promises. Animations only show that a number changed; the number shown is always the exact figure.</div>
   </footer>
+  </div>
+  <div id="vBase" style="display:none">
+  <header>
+    <div class="title">
+      <div class="logo" aria-hidden="true">E</div>
+      <div>
+        <h1>ETH / cbBTC Auto Pool</h1>
+        <div class="chips"><span class="chip">Base</span><span class="chip">Uniswap v4</span><span class="chip">0.0375% fee</span><span class="chip">Native ETH</span><span class="chip">Same five bands as V1.1</span></div>
+      </div>
+    </div>
+    <div class="live"><span><span class="dot" id="bDot"></span><span id="bWhen">Not live yet</span></span><button id="bRefresh" type="button">Refresh</button></div>
+  </header>
+  <div class="banner" id="bOff">Not live yet. This vault is built and tested but not deployed. Once its hook address is set in one line of this page, everything below fills in from the Base chain by itself.</div>
+  <div class="banner badb" id="bErr" hidden></div>
+  <section class="card hero">
+    <div>
+      <div class="lbl">Fees earned, in coins</div>
+      <div class="bigv fees num" id="bFees" style="color:var(--dim);white-space:pre-line">—</div>
+      <div class="deltas">
+        <div><span class="lbl">ETH, last ~24h</span><b class="num dim" id="bD0">—</b></div>
+        <div><span class="lbl">cbBTC, last ~24h</span><b class="num dim" id="bD1">—</b></div>
+        <div><span class="lbl">Since you opened this page</span><b class="num dim" id="bDL">—</b></div>
+      </div>
+    </div>
+    <div class="right">
+      <div class="lbl">Coins in the pool now</div>
+      <div class="num" id="bCoins" style="font:500 22px var(--mono);margin:8px 0 4px">—</div>
+      <div class="dim num" id="bWorth" style="font-size:12px">&nbsp;</div>
+    </div>
+  </section>
+  <section class="card strip bstrip">
+    <div><div class="lbl">Trades</div><div class="v num" id="bN">—</div><div class="sub">since start</div></div>
+    <div><div class="lbl">Volume</div><div class="v num" id="bVol">—</div><div class="sub">ETH equivalent</div></div>
+    <div><div class="lbl">Price</div><div class="v num" id="bPx">—</div><div class="sub">cbBTC per ETH</div></div>
+    <div><div class="lbl">Re-centres</div><div class="v num" id="bRc">—</div><div class="sub" id="bAge">&nbsp;</div></div>
+  </section>
+  <section class="card">
+    <h2>Bands</h2>
+    <table class="btab num" style="margin-top:10px"><thead><tr><th>Band</th><th>ETH</th><th>cbBTC</th><th>Range (cbBTC per ETH)</th></tr></thead><tbody id="bBands"><tr><td colspan="4" class="dim" style="font-family:var(--sans)">Shows once the vault is live.</td></tr></tbody></table>
+  </section>
+  <footer>
+    <details class="card settings"><summary><h2 style="display:inline">Pool settings and addresses</h2> <span class="dim">click to open</span></summary><div class="kv" id="bKv" style="margin-top:12px"></div></details>
+    <div>Read live from the Base chain (Uniswap's PoolManager, StateView and the hook). Fees are counted per trade, in the coin the trader paid in, and assume you are the only LP. No dollar values here: ETH and cbBTC are shown against each other.</div>
+  </footer>
+  </div>
 </div>
 <div id="tipG" hidden></div>
 <script>
@@ -1110,7 +1168,99 @@ function tick(){
   st.hidden=!old;if(old)st.textContent=`These numbers may be out of date. The last good read of the chain was ${ago(age)} ago`+(lastErr?` (error: ${lastErr})`:"")+". It keeps retrying by itself.";
 }
 $("refresh").addEventListener("click",load);
-load();setInterval(load,45000);setInterval(tick,5000);
+if(location.hash!=="#base")load();setInterval(()=>{if(!window.VIEW_BASE)load()},45000);setInterval(tick,5000);
+
+// ================= second vault: ETH / cbBTC on Base =================
+// GO LIVE: put the deployed hook address and the block it started at in this one line. Everything else is read from the chain.
+const BV={hook:"",startBlock:0};
+const BC={rpc:"https://base-rpc.publicnode.com",explorer:"https://basescan.org",manager:"0x498581ff718922c3f8e6a244956af099b2652b2b",
+  stateView:"0xa3c0c9b65bad0b08107aa264b0f3db444b867a71",cbbtc:"0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+  planned:"0x03e3650c815b8f4163398efdf4e8613de0cb0040",fee:0.000375,spacing:10,blocksPerDay:43200};
+const bLive=/^0x[0-9a-fA-F]{40}$/.test(BV.hook)&&BV.startBlock>0;
+async function bRpc(batch){ // one HTTP request for many calls
+  const r=await fetch(BC.rpc,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(batch.map((b,i)=>({jsonrpc:"2.0",id:i,method:b[0],params:b[1]})))});
+  if(!r.ok)throw new Error("Base RPC "+r.status);const j=await r.json();const o=[];
+  for(const x of j){if(x.error)throw new Error(x.error.message||"rpc error");o[x.id]=x.result}return o}
+const bCall=(to,data,tag)=>["eth_call",[{to,data},tag]];
+let BS={to:0,n:0,f0:0,f1:0,v0:0,day:[],last:null}; // day = [block,fee0,fee1] for the last ~24h
+const BKEY="basepool:"+BV.hook.toLowerCase()+":1";
+try{const x=JSON.parse(localStorage.getItem(BKEY)||"null");if(x&&x.to)BS=x}catch(e){}
+const bSave=()=>{try{localStorage.setItem(BKEY,JSON.stringify(BS))}catch(e){}};
+let bChunk=10000,bOk=0,bErr="",bBusy=false,bPid=null,bSeen=null;
+const bf=(v,d)=>v.toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
+const e8=v=>bf(v,v<0.01?6:4),e18=v=>bf(v,v<0.01?6:4);
+async function bScan(head){
+  if(!BS.to)BS.to=BV.startBlock-1;
+  while(BS.to<head){
+    const a=BS.to+1,b=Math.min(head,a+bChunk-1);let logs;
+    try{[logs]=await bRpc([["eth_getLogs",[{address:BC.manager,topics:[T_SWAP,bPid],fromBlock:hx(a),toBlock:hx(b)}]]])}
+    catch(e){if(bChunk>500){bChunk=Math.floor(bChunk/2);continue}throw e}
+    for(const l of logs){const w=words(l.data);const a0=Number(toI(w[0]))/1e18,a1=Number(toI(w[1]))/1e8;
+      const p=(Number(BigInt("0x"+w[2]))/2**96)**2*1e10,fee=Number(BigInt("0x"+w[5]))/1e6;const bn=parseInt(l.blockNumber,16);
+      let f0=0,f1=0;if(a0<0){f0=-a0*fee;BS.v0+=-a0}else{f1=-a1*fee;BS.v0+=-a1/p}
+      BS.n++;BS.f0+=f0;BS.f1+=f1;BS.day.push([bn,f0,f1])}
+    BS.to=b;BS.day=BS.day.filter(d=>d[0]>head-BC.blocksPerDay);bSave()}
+}
+async function bLoad(){
+  if(!bLive||bBusy)return;bBusy=true;
+  try{
+    if(!bPid)[bPid]=await bRpc([bCall(BV.hook,"0x3e0dc34e","latest")]);
+    const [hd]=await bRpc([["eth_blockNumber",[]]]);const head=parseInt(hd,16);
+    await bScan(head);
+    const at=hx(BS.to),g=s=>bCall(BV.hook,s,at);
+    const sel=["0xfa082743","0x888a9134","0x51e87af7","0x0f35bcac","0x2d4b85b2","0x9cc27c21","0x290fc14a","0x086091c0","0x44bab42f","0x5f710232","0x7bdd6471","0xc4e2c456","0xd7bc624e","0xac0513f9","0x625da8d3"];
+    const r=await bRpc([bCall(BC.stateView,"0xc815641c"+bPid.slice(2),at),...sel.map(g),["eth_getBalance",[BV.hook,at]],bCall(BC.cbbtc,"0x70a08231"+pad(BV.hook).slice(2),at)]);
+    const sq=Number(BigInt("0x"+words(r[0])[0]))/2**96,price=sq*sq*1e10;
+    const v=r.slice(1,16);const fr=words(v[11]);
+    const band=(name,lo,hi,L)=>{const a=amounts(Number(L),lo,hi,sq);return {name,lo,hi,e:a.x*CFG.dec/1e18,c:a.y*CFG.dec/1e8}};
+    const bands=[band("Main",i24(v[0]),i24(v[1]),BigInt(v[4])),band("Leftover",i24(v[2]),i24(v[3]),BigInt(v[5])),
+      band("Inner",i24(v[7]),i24(v[8]),BigInt(v[9])),band("Super Concentrate",i24(v[12]),i24(v[13]),BigInt(v[14])),
+      band("Full range",i24(fr[0]),i24(fr[1]),BigInt(v[10]))];
+    bands.push({name:"Waiting in the hook",e:Number(BigInt(r[16]))/1e18,c:Number(BigInt(r[17]))/1e8});
+    BS.last={price,rc:Number(BigInt(v[6])),bands,head};bOk=Date.now();bErr="";bRender();
+  }catch(e){bErr=e.message||String(e)}
+  bBusy=false;bTick();
+}
+function bRender(){
+  const L=BS.last;if(!L)return;
+  const fe=$("bFees");fe.style.color="";fe.textContent=`${e18(BS.f0)} ETH\n${e8(BS.f1)} cbBTC`;
+  if(bSeen&&(BS.f0>bSeen[0]+1e-12||BS.f1>bSeen[1]+1e-12)){$("bDL").textContent=`+${e18(BS.f0-bSeen[0])} ETH\n+${e8(BS.f1-bSeen[1])} cbBTC`;$("bDL").className="num up"}
+  else if(!bSeen){$("bDL").textContent="nothing new yet";$("bDL").className="num dim"}
+  bSeen=[BS.f0,BS.f1];
+  const d0=BS.day.reduce((s,d)=>s+d[1],0),d1=BS.day.reduce((s,d)=>s+d[2],0);
+  setTxt("bD0",(d0>0?"+":"")+e18(d0),"num "+(d0>0?"up":"dim"));setTxt("bD1",(d1>0?"+":"")+e8(d1),"num "+(d1>0?"up":"dim"));
+  const tE=L.bands.reduce((s,b)=>s+b.e,0),tC=L.bands.reduce((s,b)=>s+b.c,0);
+  setTxt("bCoins",`${e18(tE)} ETH + ${e8(tC)} cbBTC`);setTxt("bWorth",`worth about ${e18(tE+tC/L.price)} ETH at today's price`);
+  setTxt("bN",String(BS.n));setTxt("bVol",e18(BS.v0)+" ETH");setTxt("bPx",L.price.toFixed(5));setTxt("bRc",String(L.rc));
+  setTxt("bAge",`started block ${BV.startBlock}`);
+  const rg=b=>b.lo==null?"—":b.lo<=-880000?"full range":(tp(b.lo)*1e10).toFixed(5)+" – "+(tp(b.hi)*1e10).toFixed(5);
+  $("bBands").innerHTML=L.bands.map(b=>`<tr><td style="font-family:var(--sans)">${b.name}</td><td>${e18(b.e)}</td><td>${e8(b.c)}</td><td class="dim">${rg(b)}</td></tr>`).join("");
+}
+function bTick(){
+  if(!bLive)return;const dot=$("bDot");
+  if(!bOk){dot.className="dot"+(bErr?" stale":"");setTxt("bWhen",bErr?"Can't reach Base yet":"Reading Base…");}
+  else{const age=Date.now()-bOk,old=age>STALE_MS;dot.className="dot "+(old?"stale":"on");setTxt("bWhen",(old?"Last good read ":"Live · read ")+ago(age)+" ago")}
+  const e=$("bErr");e.hidden=!bErr;if(bErr)e.textContent="Couldn't read the Base chain: "+bErr+". It keeps retrying every 45 seconds.";
+}
+function bSettings(){
+  const kv=[["Status",bLive?"Live":"Not deployed yet"],["Hook",bLive?BV.hook:"planned "+BC.planned],["Coins","ETH (native) / cbBTC"],["Fee","0.0375% of what the trader pays in"],["Tick spacing",String(BC.spacing)],
+    ["Price it follows","Uniswap v4 ETH/cbBTC 0.05% pool on Base (no hook)"],["Bands","Main, leftover, inner, Super Concentrate, full range (same rules as V1.1)"],["PoolManager",BC.manager]];
+  if(bLive)kv.push(["Started at block",String(BV.startBlock)]);
+  $("bKv").innerHTML=kv.map(([k,v])=>`<span>${k}</span><b>${v}</b>`).join("");
+}
+bSettings();
+if(bLive){$("bOff").hidden=true;$("baseSt").textContent="Live";$("baseSt").className="st-live"}
+// ---------- vault switcher (only the vault on screen reads its chain, so Arc's rate limit is untouched while you look at Base) ----------
+function showVault(base){
+  window.VIEW_BASE=base;$("vArc").style.display=base?"none":"contents";$("vBase").style.display=base?"contents":"none";
+  $("tabArc").setAttribute("aria-selected",String(!base));$("tabBase").setAttribute("aria-selected",String(base));
+  try{history.replaceState(null,"",base?"#base":location.pathname+location.search)}catch(e){}
+  if(base)bLoad();else load();
+}
+$("tabArc").addEventListener("click",()=>showVault(false));$("tabBase").addEventListener("click",()=>showVault(true));
+$("bRefresh").addEventListener("click",bLoad);
+setInterval(()=>{if(window.VIEW_BASE)bLoad()},45000);setInterval(bTick,5000);
+if(location.hash==="#base")showVault(true);
 </script>
 </body>
 </html>
