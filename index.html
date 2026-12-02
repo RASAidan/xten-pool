@@ -1233,7 +1233,7 @@ function bRender(){
   setTxt("bCoins",`${e18(tE)} ETH + ${e8(tC)} cbBTC`);setTxt("bWorth",L.price>0?`worth about ${e18(tE+tC/L.price)} ETH at today's price`:"Deployed. Waiting for the first deposit to start the pool.");
   setTxt("bN",String(BS.n));setTxt("bVol",e18(BS.v0)+" ETH");setTxt("bPx",L.price>0?L.price.toFixed(5):"—");setTxt("bRc",String(L.rc));
   setTxt("bAge",`started block ${BV.startBlock}`);
-  const rg=b=>b.lo==null?"—":b.lo<=-880000?"full range":(tp(b.lo)*1e10).toFixed(5)+" – "+(tp(b.hi)*1e10).toFixed(5);
+  const rg=b=>(b.lo==null||b.lo===b.hi)?"empty until the first top-up":b.lo<=-880000?"full range":(tp(b.lo)*1e10).toFixed(5)+" – "+(tp(b.hi)*1e10).toFixed(5);
   $("bBands").innerHTML=L.bands.map(b=>`<tr><td style="font-family:var(--sans)">${b.name}</td><td>${e18(b.e)}</td><td>${e8(b.c)}</td><td class="dim">${rg(b)}</td></tr>`).join("");
 }
 function bTick(){
